@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
 import { equipmentRoutes } from "./routes/equipment";
 import { loanRoutes } from "./routes/loans";
@@ -20,6 +21,7 @@ app.get("/api/health", (c) => c.json({ ok: true }));
 app.route("/", authRoutes);
 app.route("/", equipmentRoutes);
 app.route("/", loanRoutes);
+app.route("/", adminRoutes);
 
 // 未定義の API パスは JSON の 404 を返す
 app.all("/api/*", (c) => c.json({ error: "Not Found" }, 404));
