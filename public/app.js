@@ -136,6 +136,7 @@
     el.boot.hidden = true;
     el.userArea.hidden = true;
     el.userName.textContent = "";
+    el.adminLink.hidden = true;
     el.app.hidden = true;
     el.guest.hidden = false;
     el.guestMessage.textContent = message || "";
@@ -149,6 +150,8 @@
     el.guestMessage.hidden = true;
     el.userArea.hidden = false;
     el.userName.textContent = me && me.name ? me.name + "さん" : "";
+    // 管理リンクは管理者にだけ見せる（権限の判定は管理 API 側で行う）
+    el.adminLink.hidden = !(me && me.is_admin);
     el.app.hidden = false;
     loadAll();
   }
@@ -381,6 +384,7 @@
     el.app = $("view-app");
     el.userArea = $("user-area");
     el.userName = $("user-name");
+    el.adminLink = $("admin-link");
     el.logout = $("logout-btn");
     el.chips = $("chips");
     el.listStatus = $("list-status");

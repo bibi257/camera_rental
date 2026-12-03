@@ -2,7 +2,7 @@
 
 部活用の機材貸出 Web アプリです。機材の貸出・返却の管理を行うことを目的としています。
 
-> 開発中です。DB と API、Discord OAuth ログイン、利用者向け画面、Discord 通知は実装済み。管理画面は未実装です。
+> 開発中です。DB と API、Discord OAuth ログイン、利用者向け画面、Discord 通知、管理 API と管理画面（`/admin.html`）は実装済みです。
 
 ## 概要
 
@@ -159,6 +159,21 @@ Discord OAuth でログインします。流れは次のとおりです。
 | POST | `/api/loans/:id/return` | 要 | 自分の未返却の貸出を返却する。他人の貸出は 403 |
 | GET | `/api/loans/mine` | 要 | 自分の貸出中一覧（借りた順） |
 
+管理 API は**すべて管理者（`is_admin`）だけ**が使えます。管理者でなければ 403 を返します。
+
+| メソッド | パス | 内容 |
+| --- | --- | --- |
+| GET | `/api/admin/members` | 部員一覧（id 順）。`{ id, discord_id, name, is_admin, is_active, created_at }` |
+| PATCH | `/api/admin/members/:id` | `{ "is_active": true/false }` で有効／無効を切り替える。存在しなければ 404、真偽値でなければ 400、**自分自身を無効化しようとすると 400** |
+| GET | `/api/admin/loans` | 貸出中の一覧（借りた順）。`{ loan_id, equipment_id, equipment_name, member_id, member_name, borrowed_at }` |
+| POST | `/api/admin/loans/:id/return` | 管理者による代理返却。存在しなければ 404、返却済みなら 409。`returned_by_member_id` は操作した管理者。通知は借りていた人を主語にする |
+| POST | `/api/admin/equipment` | `{ id, name, category, location?, note? }` で機材を追加（201）。`id` は半角英数字と `-` `_` の 1〜32 文字、`name` / `category` は必須、重複 ID は 409 |
+| PATCH | `/api/admin/equipment/:id` | `{ name?, category?, location?, condition?, note? }` の部分更新。`condition` は `available` / `repair` / `retired`、`name` / `category` を空にすると 400、存在しなければ 404 |
+
+- 機材の削除はありません。廃棄は `condition: "retired"` で表します。
+- `condition` は全 API で `available`（良好）/ `repair` / `retired` に統一しています。
+- 管理 API の `is_admin` / `is_active` は真偽値で返します。
+
 ## Discord 通知
 
 貸出と返却が成功したときに、Discord の Webhook へ通知を送ります。通知文の例は次のとおりです。
@@ -194,6 +209,7 @@ Cookie の属性は HttpOnly / Secure / SameSite=Lax / Path=/ / Max-Age 30 日�
 - `index.html` … 骨組み。未ログイン時は「Discordでログイン」ボタン（`/auth/login`）を表示
 - `app.js` … `/api/me` でログイン状態を確認し、自分の貸出中・種類フィルタ・機材一覧を描画。「借りる」「返却する」「ログアウト」を行う
 - `style.css` … スマホ優先のスタイル。`prefers-color-scheme` があればダークモードにも対応
+- `admin.html` / `admin.js` … 管理画面。管理者でなければ「管理者権限がありません」とトップへのリンクだけを出す。節は「貸出中の機材（代理返却）」「機材管理（追加・編集・状態の変更）」「部員管理（有効／無効の切替。自分自身の行には出さない）」の 3 つ。トップ画面のヘッダーの「管理」リンクは管理者にだけ表示する
 
 表示のルール:
 

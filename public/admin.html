@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>機材貸出 管理</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <h1 class="app-title">機材貸出 管理</h1>
+    <a class="btn btn-ghost" href="/">トップへ戻る</a>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <main>
+    <p id="boot" class="status-text">読み込み中…</p>
+
+    <section id="view-guest" class="guest" hidden>
+      <p class="lead">ログインが必要です。</p>
+      <p class="guest-note">部の Discord アカウントでログインしてから、もう一度開いてください。</p>
+      <p id="guest-message" class="guest-message" hidden></p>
+      <a class="btn btn-primary btn-block" href="/auth/login">Discordでログイン</a>
+    </section>
+
+    <section id="view-denied" class="guest" hidden>
+      <p id="denied-message" class="lead">管理者権限がありません</p>
+      <a class="btn btn-primary btn-block" href="/">トップへ戻る</a>
+    </section>
+
+    <div id="view-admin" hidden>
+      <section class="block" aria-labelledby="loans-heading">
+        <h2 id="loans-heading" class="block-title">貸出中の機材</h2>
+        <p id="loans-status" class="status-text" hidden></p>
+        <ul id="loans-list" class="stack" hidden></ul>
+      </section>
+
+      <section class="block" aria-labelledby="equipment-heading">
+        <h2 id="equipment-heading" class="block-title">機材管理</h2>
+
+        <form id="equipment-form" class="admin-form" novalidate>
+          <h3 class="form-title">機材を追加</h3>
+          <label class="field">
+            <span>ID（必須・半角英数字と - _、32 文字まで）</span>
+            <input name="id" type="text" autocomplete="off" maxlength="32" required>
+          </label>
+          <label class="field">
+            <span>名前（必須）</span>
+            <input name="name" type="text" autocomplete="off" required>
+          </label>
+          <label class="field">
+            <span>種類（必須）</span>
+            <input name="category" type="text" autocomplete="off" required>
+          </label>
+          <label class="field">
+            <span>保管場所</span>
+            <input name="location" type="text" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>備考</span>
+            <input name="note" type="text" autocomplete="off">
+          </label>
+          <button id="equipment-add-btn" class="btn btn-primary" type="submit" data-action="add-equipment">機材を追加</button>
+        </form>
+
+        <p id="equipment-status" class="status-text" hidden></p>
+        <ul id="equipment-list" class="stack" hidden></ul>
+      </section>
+
+      <section class="block" aria-labelledby="members-heading">
+        <h2 id="members-heading" class="block-title">部員管理</h2>
+        <p id="members-status" class="status-text" hidden></p>
+        <ul id="members-list" class="stack" hidden></ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

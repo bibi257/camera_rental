@@ -14,13 +14,13 @@ type LoanRow = {
 };
 
 // 正の整数の ID だけ受け付ける。不正なら null。
-function parseId(raw: string): number | null {
+export function parseId(raw: string): number | null {
   return /^[1-9]\d*$/.test(raw) ? Number(raw) : null;
 }
 
 // 通知を応答の後で送るため waitUntil に載せる。通知の失敗は本体の結果に影響させない。
 // waitUntil が使えない環境（テスト等）では例外になるが、通知の Promise は走らせたままにして本体は止めない。
-function sendInBackground(c: Context<AppEnv>, job: Promise<void>): void {
+export function sendInBackground(c: Context<AppEnv>, job: Promise<void>): void {
   try {
     c.executionCtx.waitUntil(job);
   } catch {
@@ -124,7 +124,7 @@ loanRoutes.post("/api/loans/:id/return", requireAuth, async (c) => {
 });
 
 // 返却通知の文を作って送る。DB の読み取りに失敗しても通知だけが欠けるよう、例外はここで握りつぶす。
-async function notifyReturn(c: Context<AppEnv>, loanId: number): Promise<void> {
+export async function notifyReturn(c: Context<AppEnv>, loanId: number): Promise<void> {
   try {
     const row = await c.env.DB.prepare(
       `SELECT m.name AS member_name, m.discord_id AS discord_id, e.id AS equipment_id, e.name AS equipment_name
