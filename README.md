@@ -55,6 +55,32 @@ database_id = "7792801b-44f0-4082-893f-def21f4850fd"
 
 現在の `wrangler.toml` には、作成済み（2026-12-03）の `camera-rental-db` の ID が入っています。D1 を作り直した場合は、新しい ID に差し替えてください。差し替えずに別アカウント等へデプロイすると、データベース接続が正しく動作しません。
 
+## データベース
+
+スキーマは `migrations/` の SQL で管理します（現在は `0001_init.sql`）。
+
+マイグレーションの適用:
+
+```bash
+# ローカル（.wrangler 配下のローカル D1 へ適用）
+npx wrangler d1 migrations apply camera-rental-db --local
+
+# 本番（Cloudflare 上の D1 へ適用）
+npx wrangler d1 migrations apply camera-rental-db --remote
+```
+
+シードデータ（部員・機材のサンプル）は **ローカル開発専用** です。本番には投入しないでください。
+
+```bash
+npx wrangler d1 execute DB --local --file seeds/local.sql
+```
+
+二重貸出防止のテストは次のコマンドで実行できます（追加依存なし、Node 24 の `node:sqlite` を使用）。
+
+```bash
+npm test
+```
+
 ## Secret（秘密情報）
 
 次の値は Secret として設定します。**値をリポジトリや README に書かないでください。**
@@ -101,7 +127,7 @@ GitHub リポジトリを Cloudflare ダッシュボードからインポート�
 .
 ├── public/          # 静的アセット（HTML / CSS）
 ├── src/index.ts     # Hono アプリ（Workers のエントリーポイント）
-├── migrations/      # D1 のマイグレーション SQL 置き場（現在は空）
+├── migrations/      # D1 のマイグレーション SQL 置き場
 ├── wrangler.toml    # Workers / D1 / アセットの設定
 └── package.json
 ```
