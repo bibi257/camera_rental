@@ -19,11 +19,19 @@
   var SESSION_EXPIRED = "セッションが切れました。Discordでログインし直してください。";
   var NETWORK_ERROR = "通信に失敗しました。接続を確認して、もう一度お試しください。";
   var SERVER_ERROR = "サーバーでエラーが発生しました。時間をおいて、もう一度お試しください。";
+  // 画像は送信前に縮小する（長辺 1024px 以下・JPEG 品質 0.85）。サーバーの上限は 1MB。
+  var IMAGE_MAX_EDGE = 1024;
+  var IMAGE_QUALITY = 0.85;
+  var IMAGE_MAX_BYTES = 1024 * 1024;
+  var IMAGE_READ_ERROR = "画像を読み込めませんでした。JPEG・PNG・WebP の画像を選んでください。";
+  var IMAGE_TOO_LARGE = "画像が大きすぎます。別の画像を選んでください。";
 
   var el = {};
   var state = {
     me: null,   // /api/me の結果（自分の行の判定に使う）
-    busy: false
+    busy: false,
+    // 画像の URL に付ける版番号。差し替え後に古いサムネイルを出さないため、画像を変えるたびに更新する。
+    imageVersion: String(Date.now())
   };
   var toastTimer = null;
 
@@ -60,12 +68,16 @@
   }
 
   // fetch の薄いラッパー。失敗時は status（通信失敗は null）と userMessage（API の error 文面）を持つ Error を投げる
+  // body は JSON、rawBody（contentType と組で指定）は画像などのバイナリをそのまま送る
   function api(path, options) {
     var opts = options || {};
     var init = { method: opts.method || "GET", credentials: "same-origin", headers: {} };
     if (opts.body !== undefined) {
       init.headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(opts.body);
+    } else if (opts.rawBody !== undefined) {
+      init.headers["Content-Type"] = opts.contentType;
+      init.body = opts.rawBody;
     }
     return fetch(path, init).then(function (res) {
       return res.json().catch(function () { return null; }).then(function (data) {
@@ -140,7 +152,12 @@
     state.busy = true;
     setBusy(true);
 
-    api(opts.path, { method: opts.method, body: opts.body }).then(function () {
+    api(opts.path, {
+      method: opts.method,
+      body: opts.body,
+      rawBody: opts.rawBody,
+      contentType: opts.contentType
+    }).then(function () {
       showToast(opts.success, "ok");
       if (opts.onSuccess) opts.onSuccess();
       return opts.reload();
@@ -260,6 +277,52 @@
     return select;
   }
 
+  // 画像の URL。版番号を付けて、差し替え後に古い画像を出さない
+  function imageUrl(id) {
+    return "/api/equipment/" + encodeURIComponent(id) + "/image?v=" + state.imageVersion;
+  }
+
+  // 現在の画像（サムネイル）。読み込みに失敗したら壊れた表示を残さず、文字だけにする
+  function thumbnail(item) {
+    var img = make("img", "thumb");
+    img.alt = item.name + "の写真";
+    img.loading = "lazy";
+    img.addEventListener("error", function () {
+      img.replaceWith(make("p", "status-text", "画像を表示できませんでした。"));
+    });
+    img.src = imageUrl(item.id);
+    return img;
+  }
+
+  // 画像の操作（現在の画像・ファイル選択・削除）。ファイルを選ぶと onImageChange が縮小して送る
+  function buildImageBlock(item) {
+    var box = make("div", "image-admin");
+    if (item.has_image) {
+      box.appendChild(thumbnail(item));
+    } else {
+      box.appendChild(make("p", "status-text", "画像はまだ登録されていません。"));
+    }
+
+    var file = make("input");
+    file.type = "file";
+    file.accept = "image/*";
+    file.dataset.action = "upload-image";
+    file.dataset.equipmentId = item.id;
+    file.dataset.name = item.name;
+    box.appendChild(labelled(item.has_image ? "画像を差し替える" : "画像を選ぶ", file));
+
+    if (item.has_image) {
+      var del = make("button", "btn btn-ghost", "画像を削除");
+      del.type = "button";
+      del.dataset.action = "delete-image";
+      del.dataset.equipmentId = item.id;
+      del.dataset.name = item.name;
+      del.setAttribute("aria-label", item.name + "の画像を削除する");
+      box.appendChild(del);
+    }
+    return box;
+  }
+
   function buildEquipmentCard(item) {
     var condition = item.condition;
 
@@ -277,12 +340,13 @@
     facts.appendChild(make("dd", "", item.category));
     li.appendChild(facts);
 
+    li.appendChild(buildImageBlock(item));
+
     var form = make("form", "admin-edit");
     form.noValidate = true;
     form.dataset.equipmentId = item.id;
     form.appendChild(labelled("名前", textInput("name", item.name)));
     form.appendChild(labelled("種類", textInput("category", item.category)));
-    form.appendChild(labelled("保管場所", textInput("location", item.location || "")));
     form.appendChild(labelled("備考", textInput("note", item.note || "")));
     form.appendChild(labelled("状態", conditionSelect(condition)));
 
@@ -305,7 +369,6 @@
       id: readField(form, "id"),
       name: readField(form, "name"),
       category: readField(form, "category"),
-      location: readField(form, "location"),
       note: readField(form, "note")
     };
     if (!ID_PATTERN.test(body.id)) {
@@ -334,7 +397,6 @@
     var body = {
       name: readField(form, "name"),
       category: readField(form, "category"),
-      location: readField(form, "location"),
       note: readField(form, "note"),
       condition: readField(form, "condition")
     };
@@ -346,6 +408,82 @@
       path: "/api/admin/equipment/" + encodeURIComponent(form.dataset.equipmentId),
       body: body,
       success: "「" + body.name + "」を保存しました。",
+      reload: loadEquipment
+    });
+  }
+
+  // ---------- 機材画像 ----------
+
+  // 画像を縮小して JPEG の Blob にする。長辺 IMAGE_MAX_EDGE 以下、背景は白（透明部分を黒く残さない）。
+  function shrinkImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error(IMAGE_READ_ERROR));
+      };
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var w = img.naturalWidth;
+        var h = img.naturalHeight;
+        if (!w || !h) return reject(new Error(IMAGE_READ_ERROR));
+
+        var scale = Math.min(1, IMAGE_MAX_EDGE / Math.max(w, h));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob(function (blob) {
+          if (!blob) return reject(new Error(IMAGE_READ_ERROR));
+          if (blob.size > IMAGE_MAX_BYTES) return reject(new Error(IMAGE_TOO_LARGE));
+          resolve(blob);
+        }, "image/jpeg", IMAGE_QUALITY);
+      };
+      img.src = url;
+    });
+  }
+
+  // ファイルを選んだら縮小して PUT する。成功すると一覧を読み直してサムネイルを更新する
+  function onImageChange(e) {
+    var input = e.target;
+    if (!input.dataset || input.dataset.action !== "upload-image") return;
+    var file = input.files && input.files[0];
+    input.value = ""; // 同じファイルを続けて選べるように空に戻す
+    if (!file) return;
+    if (state.busy) return showToast("処理中です。終わってからもう一度選んでください。", "error");
+
+    var id = input.dataset.equipmentId;
+    var name = input.dataset.name;
+    shrinkImage(file).then(function (blob) {
+      state.imageVersion = String(Date.now());
+      runAction({
+        method: "PUT",
+        path: "/api/admin/equipment/" + encodeURIComponent(id) + "/image",
+        rawBody: blob,
+        contentType: "image/jpeg",
+        success: "「" + name + "」の画像を保存しました。",
+        reload: loadEquipment
+      });
+    }, function (err) {
+      showToast(err.message, "error");
+    });
+  }
+
+  // 画像の削除ボタン（確認してから DELETE する）
+  function onEquipmentClick(e) {
+    var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
+    if (!btn || btn.disabled || btn.dataset.action !== "delete-image") return;
+    if (!window.confirm("「" + btn.dataset.name + "」の画像を削除します。よろしいですか？")) return;
+
+    runAction({
+      method: "DELETE",
+      path: "/api/admin/equipment/" + encodeURIComponent(btn.dataset.equipmentId) + "/image",
+      success: "「" + btn.dataset.name + "」の画像を削除しました。",
       reload: loadEquipment
     });
   }
@@ -441,6 +579,8 @@
     el.membersList.addEventListener("click", onMembersClick);
     el.addForm.addEventListener("submit", onAddSubmit);
     el.equipmentList.addEventListener("submit", onEquipmentSave);
+    el.equipmentList.addEventListener("click", onEquipmentClick);
+    el.equipmentList.addEventListener("change", onImageChange);
 
     api("/api/me").then(function (me) {
       state.me = me;

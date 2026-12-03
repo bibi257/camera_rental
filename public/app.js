@@ -267,8 +267,22 @@
     return null;
   }
 
+  // 機材の画像（カード上部）。読み込みに失敗したら画像要素ごと消し、壊れた表示を残さない
+  function cardImage(item) {
+    var img = make("img", "card-image");
+    img.alt = item.name + "の写真";
+    img.loading = "lazy";
+    img.addEventListener("error", function () {
+      img.remove();
+    });
+    img.src = "/api/equipment/" + encodeURIComponent(item.id) + "/image";
+    return img;
+  }
+
   function buildCard(item) {
     var li = make("li", "card card-" + item.status);
+
+    if (item.has_image) li.appendChild(cardImage(item));
 
     var head = make("div", "card-head");
     head.appendChild(make("h3", "card-name", item.name));
@@ -278,7 +292,6 @@
     var facts = make("dl", "facts");
     addFact(facts, "ID", item.id);
     addFact(facts, "種類", item.category);
-    addFact(facts, "保管場所", item.location);
     li.appendChild(facts);
 
     if (item.status === "lent") {

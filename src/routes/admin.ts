@@ -1,6 +1,13 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireAdmin } from "../middleware/auth";
+import {
+  IMAGE_MAX_BYTES,
+  TOO_LARGE,
+  parseImageContentType,
+  readBodyLimited,
+  sniffImageType,
+} from "../lib/equipment-image";
 import { notifyReturn, parseId, sendInBackground } from "./loans";
 import type { AppEnv } from "../types";
 
@@ -16,7 +23,6 @@ type EquipmentRow = {
   id: string;
   name: string;
   category: string;
-  location: string | null;
   condition: string;
   note: string | null;
   created_at: string;
@@ -58,8 +64,8 @@ function optionalText(value: unknown): string | null | typeof INVALID {
 
 
 
-const EQUIPMENT_COLUMNS =
-  "id, name, category, location, condition, note, created_at, updated_at";
+// 機材の応答に含める列（保管場所 location は画面と API から外した）。
+const EQUIPMENT_COLUMNS = "id, name, category, condition, note, created_at, updated_at";
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -186,8 +192,6 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
   if (name === null) return c.json({ error: "名前を入力してください" }, 400);
   const category = requiredText(body.category);
   if (category === null) return c.json({ error: "種類を入力してください" }, 400);
-  const location = optionalText(body.location);
-  if (location === INVALID) return c.json({ error: "保管場所は文字列で指定してください" }, 400);
   const note = optionalText(body.note);
   if (note === INVALID) return c.json({ error: "備考は文字列で指定してください" }, 400);
 
@@ -198,11 +202,11 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
 
   try {
     const row = await c.env.DB.prepare(
-      `INSERT INTO equipment (id, name, category, location, condition, note)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO equipment (id, name, category, condition, note)
+       VALUES (?, ?, ?, ?, ?)
        RETURNING ${EQUIPMENT_COLUMNS}`,
     )
-      .bind(id, name, category, location, "available", note)
+      .bind(id, name, category, "available", note)
       .first<EquipmentRow>();
     if (!row) return c.json({ error: "サーバーエラーが発生しました" }, 500);
     return c.json(row, 201);
@@ -237,12 +241,6 @@ adminRoutes.patch("/api/admin/equipment/:id", requireAdmin, async (c) => {
     sets.push("category = ?");
     values.push(category);
   }
-  if ("location" in body) {
-    const location = optionalText(body.location);
-    if (location === INVALID) return c.json({ error: "保管場所は文字列で指定してください" }, 400);
-    sets.push("location = ?");
-    values.push(location);
-  }
   if ("condition" in body) {
     const condition = typeof body.condition === "string" ? body.condition : "";
     if (!CONDITIONS.has(condition)) {
@@ -269,4 +267,46 @@ adminRoutes.patch("/api/admin/equipment/:id", requireAdmin, async (c) => {
   if (!row) return c.json({ error: "機材が見つかりません" }, 404);
 
   return c.json(row);
+});
+
+// 機材画像の登録・差し替え。ボディは画像の生バイナリ（Content-Type で形式を示す）。
+// 画面で縮小して送るのが前提だが、形式とサイズはここでも必ず検証する。
+adminRoutes.put("/api/admin/equipment/:id/image", requireAdmin, async (c) => {
+  const contentType = parseImageContentType(c.req.header("Content-Type"));
+  if (contentType === null) {
+    return c.json({ error: "画像は JPEG / PNG / WebP のいずれかで送ってください" }, 400);
+  }
+
+  const body = await readBodyLimited(c.req.raw, IMAGE_MAX_BYTES);
+  if (body === TOO_LARGE) {
+    return c.json({ error: "画像は 1MB 以下にしてください" }, 400);
+  }
+  const bytes = new Uint8Array(body);
+  if (bytes.byteLength === 0) return c.json({ error: "画像が空です" }, 400);
+
+  // 宣言された形式と中身が一致することを確認する（別形式の偽装や壊れたデータを入れない）。
+  if (sniffImageType(bytes) !== contentType) {
+    return c.json({ error: "画像の形式が Content-Type と一致しません" }, 400);
+  }
+
+  const updated = await c.env.DB.prepare(
+    "UPDATE equipment SET image_data = ?, image_type = ?, updated_at = datetime('now') WHERE id = ? RETURNING id",
+  )
+    .bind(body, contentType, c.req.param("id"))
+    .first<{ id: string }>();
+  if (!updated) return c.json({ error: "機材が見つかりません" }, 404);
+
+  return c.json({ ok: true });
+});
+
+// 機材画像の削除。画像のない機材に対しても成功として扱う（冪等）。機材がなければ 404。
+adminRoutes.delete("/api/admin/equipment/:id/image", requireAdmin, async (c) => {
+  const updated = await c.env.DB.prepare(
+    "UPDATE equipment SET image_data = NULL, image_type = NULL, updated_at = datetime('now') WHERE id = ? RETURNING id",
+  )
+    .bind(c.req.param("id"))
+    .first<{ id: string }>();
+  if (!updated) return c.json({ error: "機材が見つかりません" }, 404);
+
+  return c.json({ ok: true });
 });
