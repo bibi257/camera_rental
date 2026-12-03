@@ -121,6 +121,26 @@ GitHub リポジトリを Cloudflare ダッシュボードからインポート�
 5. Worker の **Settings** → **Variables and Secrets** で、上記の Secret と環境変数を登録する
 6. デプロイ完了後、表示された URL にアクセスして `機材貸出（準備中）` のページが表示されることを確認する
 
+## API
+
+すべて JSON で応答します。エラー時は `{ "error": "..." }` を返します。ログインが必要な API は、署名付きセッション Cookie（`session`）で認証します。
+
+| メソッド | パス | 認証 | 内容 |
+| --- | --- | --- | --- |
+| GET | `/api/health` | 不要 | 動作確認（`{"ok":true}`） |
+| GET | `/api/me` | 要 | 自分の `id` / `name` / `is_admin` |
+| POST | `/auth/logout` | 不要 | セッション Cookie を消す |
+| POST | `/auth/dev-login` | 不要 | `{ "member_id": 1 }` で指定部員としてログイン（**ローカル専用**） |
+| GET | `/api/equipment` | 要 | 機材一覧（id 順）。`?category=` で絞り込み。`status` は `lent` / `available` / `repair` / `retired` |
+| GET | `/api/categories` | 要 | 種類の一覧（重複なし、名前順） |
+| POST | `/api/loans` | 要 | `{ "equipment_id": "CAM01" }` で借りる（201）。修理中・廃棄済み・貸出中は 409 |
+| POST | `/api/loans/:id/return` | 要 | 自分の未返却の貸出を返却する。他人の貸出は 403 |
+| GET | `/api/loans/mine` | 要 | 自分の貸出中一覧（借りた順） |
+
+**dev-login はローカル専用です。** `ENABLE_DEV_LOGIN=1` のときだけ有効になり、それ以外は 404 を返します。この値は `.dev.vars`（ローカル）にだけ設定し、本番の Worker には設定しないでください。
+
+Cookie の属性は HttpOnly / Secure / SameSite=Lax / Path=/ / Max-Age 30 日です。ローカル（`http://localhost`）でも Secure 付きで発行するため、Secure Cookie を扱えないブラウザでは動作しない場合があります。
+
 ## ディレクトリ構成
 
 ```
