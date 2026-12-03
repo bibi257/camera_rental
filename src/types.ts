@@ -14,6 +14,8 @@ export type Env = {
   ADMIN_ROLE_ID: string;
   // Secret。ログや画面に出さないこと。
   DISCORD_CLIENT_SECRET: string;
+  // Secret。通知先 Webhook の URL。未設定なら通知しない。ログに出さないこと。
+  DISCORD_WEBHOOK_URL?: string;
 };
 
 // members 行に対応する型。SQLite のフラグ列（is_admin / is_active）は 0 / 1 の number のまま扱う。
