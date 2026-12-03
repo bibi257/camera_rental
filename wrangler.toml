@@ -14,3 +14,9 @@ database_name = "camera-rental-db"
 # D1 を作り直した場合は、新しい ID へ差し替えてください。
 database_id = "7792801b-44f0-4082-893f-def21f4850fd"
 migrations_dir = "migrations"
+
+# PRプレビュー（wrangler preview）用。本番 DB に触らないよう、プレビュー専用 DB を使う。
+# このブロックがないと Workers Builds のプレビュービルドがエラーになる。
+[[previews.d1_databases]]
+binding = "DB"
+database_id = "f55a3e4f-df2a-4950-882a-f4a5a1644a9f"
