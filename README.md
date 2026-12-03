@@ -2,13 +2,13 @@
 
 部活用の機材貸出 Web アプリです。機材の貸出・返却の管理を行うことを目的としています。
 
-> 現在は土台（スキャフォールド）のみです。認証・貸出・管理画面は未実装です。
+> 開発中です。DB と API、Discord OAuth ログインは実装済み。画面の作り込み・Discord 通知・管理画面は未実装です。
 
 ## 概要
 
 - 部員が機材の貸出状況を確認し、貸出を管理できる Web アプリ
 - 通知は Discord Webhook を利用予定（未実装）
-- 認証は Discord OAuth を利用予定（未実装）
+- 認証は Discord OAuth（部のサーバー所属とロールで判定）
 
 ## 技術構成
 
@@ -120,6 +120,28 @@ GitHub リポジトリを Cloudflare ダッシュボードからインポート�
 4. ビルド設定はデフォルトのまま（ビルドコマンドは不要、デプロイコマンドは `npx wrangler deploy`）
 5. Worker の **Settings** → **Variables and Secrets** で、上記の Secret と環境変数を登録する
 6. デプロイ完了後、表示された URL にアクセスして `機材貸出（準備中）` のページが表示されることを確認する
+
+## 認証
+
+Discord OAuth でログインします。流れは次のとおりです。
+
+1. `GET /auth/login` … `state` を署名付き Cookie（`oauth_state`、10 分）に保存し、Discord の認可画面へ 302 でリダイレクト（scope: `identify guilds.members.read`）
+2. Discord がブラウザを `GET /auth/callback?code=...&state=...` へ戻す
+3. `state` が Cookie と一致しなければエラー画面
+4. 認可コードをアクセストークンに交換し、`DISCORD_GUILD_ID` のサーバーのメンバー情報を取得する
+5. サーバーに参加していなければエラー画面（「部のサーバーに参加しているアカウントでログインしてください」）
+6. `MEMBER_ROLE_ID` も `ADMIN_ROLE_ID` も持っていなければエラー画面（「部員ロールがありません。管理者に確認してください」）
+7. `members` を `discord_id` で検索し、あれば `name` と `is_admin` を更新、なければ新規作成。`is_active = 0` の部員はログインさせない（「このアカウントは無効化されています」）
+8. セッション Cookie（30 日）を発行して `/` へ 302
+
+`/auth/login` と `/auth/callback` は、`DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_GUILD_ID` / `MEMBER_ROLE_ID` / `ADMIN_ROLE_ID` / `COOKIE_SECRET` のいずれかが未設定だと「サーバー設定が未完了です」を返します。OAuth の途中で起きた失敗は、すべて日本語のエラー画面（トップへ戻るリンク付き）で返します。
+
+**Discord 側の設定（Developer Portal の OAuth2 → Redirects）**: 次の 2 つを登録します。
+
+- 本番: `https://camera-rental.photoclub.workers.dev/auth/callback`
+- ローカル: `http://localhost:8787/auth/callback`
+
+ローカルで試すときは、`.dev.vars` に `DISCORD_CLIENT_SECRET` と `COOKIE_SECRET` を書き、`http://localhost:8787/auth/login` を開きます。
 
 ## API
 

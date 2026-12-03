@@ -7,6 +7,13 @@ export type Env = {
   COOKIE_SECRET: string;
   // "1" のときだけ /auth/dev-login を有効にする。ローカル専用、本番では設定しない。
   ENABLE_DEV_LOGIN?: string;
+  // Discord OAuth（[vars] または Secret）。値は未設定の可能性があるので、使う前に存在を確認する。
+  DISCORD_CLIENT_ID: string;
+  DISCORD_GUILD_ID: string;
+  MEMBER_ROLE_ID: string;
+  ADMIN_ROLE_ID: string;
+  // Secret。ログや画面に出さないこと。
+  DISCORD_CLIENT_SECRET: string;
 };
 
 // members 行に対応する型。SQLite のフラグ列（is_admin / is_active）は 0 / 1 の number のまま扱う。
