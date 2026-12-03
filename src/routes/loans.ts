@@ -1,5 +1,7 @@
+import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth";
+import { buildLoanMessage, notifyDiscord } from "../lib/webhook";
 import type { AppEnv } from "../types";
 
 type LoanRow = {
@@ -16,6 +18,16 @@ function parseId(raw: string): number | null {
   return /^[1-9]\d*$/.test(raw) ? Number(raw) : null;
 }
 
+// 通知を応答の後で送るため waitUntil に載せる。通知の失敗は本体の結果に影響させない。
+// waitUntil が使えない環境（テスト等）では例外になるが、通知の Promise は走らせたままにして本体は止めない。
+function sendInBackground(c: Context<AppEnv>, job: Promise<void>): void {
+  try {
+    c.executionCtx.waitUntil(job);
+  } catch {
+    // waitUntil が無い環境。job は既に開始されている（notifyDiscord は例外を投げない）。
+  }
+}
+
 export const loanRoutes = new Hono<AppEnv>();
 
 // 貸出: 機材を借りる。二重貸出は部分ユニークインデックスの違反として検出する。
@@ -27,9 +39,9 @@ loanRoutes.post("/api/loans", requireAuth, async (c) => {
     return c.json({ error: "equipment_id が必要です" }, 400);
   }
 
-  const equipment = await c.env.DB.prepare("SELECT condition FROM equipment WHERE id = ?")
+  const equipment = await c.env.DB.prepare("SELECT name, condition FROM equipment WHERE id = ?")
     .bind(equipmentId)
-    .first<{ condition: string }>();
+    .first<{ name: string; condition: string }>();
   if (!equipment) return c.json({ error: "機材が見つかりません" }, 404);
   if (equipment.condition === "repair") {
     return c.json({ error: "修理中のため借りられません" }, 409);
@@ -50,7 +62,15 @@ loanRoutes.post("/api/loans", requireAuth, async (c) => {
     )
       .bind(equipmentId, me.id, equipmentId, equipmentId)
       .first<LoanRow>();
-    if (loan) return c.json(loan, 201);
+    if (loan) {
+      const message = buildLoanMessage(
+        "borrow",
+        me,
+        { id: equipmentId, name: equipment.name },
+      );
+      sendInBackground(c, notifyDiscord(c.env, message));
+      return c.json(loan, 201);
+    }
 
     // 競合で INSERT が空振りした場合は、現在の状態から理由を特定して返す。
     const now = await c.env.DB.prepare(
@@ -97,8 +117,40 @@ loanRoutes.post("/api/loans/:id/return", requireAuth, async (c) => {
     .bind(me.id, loanId)
     .first<LoanRow>();
   if (!returned) return c.json({ error: "貸出が見つかりません" }, 404);
+
+  // 通知の主語は「借りていた人」（返却した人ではない）。名前は通知の中でだけ引く。
+  sendInBackground(c, notifyReturn(c, returned.id));
   return c.json(returned);
 });
+
+// 返却通知の文を作って送る。DB の読み取りに失敗しても通知だけが欠けるよう、例外はここで握りつぶす。
+async function notifyReturn(c: Context<AppEnv>, loanId: number): Promise<void> {
+  try {
+    const row = await c.env.DB.prepare(
+      `SELECT m.name AS member_name, m.discord_id AS discord_id, e.id AS equipment_id, e.name AS equipment_name
+       FROM loans l
+       JOIN members m ON m.id = l.member_id
+       JOIN equipment e ON e.id = l.equipment_id
+       WHERE l.id = ?`,
+    )
+      .bind(loanId)
+      .first<{
+        member_name: string;
+        discord_id: string | null;
+        equipment_id: string;
+        equipment_name: string;
+      }>();
+    if (!row) return;
+    const message = buildLoanMessage(
+      "return",
+      { name: row.member_name, discord_id: row.discord_id },
+      { id: row.equipment_id, name: row.equipment_name },
+    );
+    await notifyDiscord(c.env, message);
+  } catch {
+    console.error("Discord 返却通知の準備に失敗しました");
+  }
+}
 
 // 自分の貸出中一覧（借りた順）。
 loanRoutes.get("/api/loans/mine", requireAuth, async (c) => {
