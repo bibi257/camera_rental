@@ -15,6 +15,14 @@ database_name = "camera-rental-db"
 database_id = "7792801b-44f0-4082-893f-def21f4850fd"
 migrations_dir = "migrations"
 
+# Discord OAuth 用の公開 ID（秘密情報ではない）。
+# 現在は仮サーバーの ID。本番サーバーへ移行するときは4つとも差し替えること。
+[vars]
+DISCORD_CLIENT_ID = "1578065805671923712"
+DISCORD_GUILD_ID = "1494349509113938104"
+MEMBER_ROLE_ID = "1578052724036079676"
+ADMIN_ROLE_ID = "1578060060876218489"
+
 # PRプレビュー（wrangler preview）用。本番 DB に触らないよう、プレビュー専用 DB を使う。
 # このブロックがないと Workers Builds のプレビュービルドがエラーになる。
 [[previews.d1_databases]]
