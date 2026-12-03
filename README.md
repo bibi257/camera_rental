@@ -1,1 +1,107 @@
 # camera_rental
+
+部活用の機材貸出 Web アプリです。機材の貸出・返却の管理を行うことを目的としています。
+
+> 現在は土台（スキャフォールド）のみです。認証・貸出・管理画面は未実装です。
+
+## 概要
+
+- 部員が機材の貸出状況を確認し、貸出を管理できる Web アプリ
+- 通知は Discord Webhook を利用予定（未実装）
+- 認証は Discord OAuth を利用予定（未実装）
+
+## 技術構成
+
+- **Cloudflare Workers**（TypeScript）
+- **Hono**（API ルーティング）
+- **Cloudflare D1**（SQLite 互換のデータベース）
+- フロントエンド: フレームワークなしの HTML / CSS / JavaScript を Workers の静的アセット機能で配信
+
+## 前提
+
+- [Node.js](https://nodejs.org/)（LTS 推奨）
+- npm
+- [Wrangler](https://developers.cloudflare.com/workers/wrangler/)（`devDependencies` に含まれるため、`npm install` で導入されます）
+
+## ローカル起動
+
+```bash
+npm install
+npx wrangler dev
+```
+
+起動後、ブラウザで表示された URL（通常 `http://localhost:8787`）を開きます。
+`/api/health` にアクセスすると `{"ok":true}` が返ります。
+
+型チェックは次のコマンドで行えます。
+
+```bash
+npm run typecheck
+```
+
+## D1 データベースの作成
+
+次のいずれかの方法で D1 データベース `camera-rental-db` を作成します。
+
+- **ダッシュボード**: Cloudflare ダッシュボード → Storage & Databases → D1 → Create database（名前: `camera-rental-db`）
+- **CLI**: `npx wrangler d1 create camera-rental-db`
+
+作成後に表示される `database_id` を、リポジトリ直下の `wrangler.toml` の次の行に書き換えてください。
+
+```toml
+[[d1_databases]]
+database_id = "00000000-0000-0000-0000-000000000000"  # ← ここを実際の ID に差し替える
+```
+
+現在の値はプレースホルダです。差し替えないとデプロイ後のデータベース接続が正しく動作しません。
+
+## Secret（秘密情報）
+
+次の値は Secret として設定します。**値をリポジトリや README に書かないでください。**
+
+| 名前 | 用途 |
+| --- | --- |
+| `DISCORD_CLIENT_SECRET` | Discord OAuth のクライアントシークレット |
+| `COOKIE_SECRET` | セッション Cookie の署名用シークレット |
+| `DISCORD_WEBHOOK_URL` | 通知先 Discord Webhook の URL |
+
+設定方法（CLI の例）:
+
+```bash
+npx wrangler secret put DISCORD_CLIENT_SECRET
+```
+
+ローカル開発で使う場合は `.dev.vars` に記述します（`.dev.vars` は `.gitignore` 済みのため、コミットされません）。
+
+## 環境変数
+
+次の値は `wrangler.toml` の `[vars]` もしくはダッシュボードの環境変数で設定します。
+
+| 名前 | 用途 |
+| --- | --- |
+| `DISCORD_CLIENT_ID` | Discord アプリのクライアント ID |
+| `DISCORD_GUILD_ID` | 対象の Discord サーバー（ギルド）ID |
+| `MEMBER_ROLE_ID` | 部員ロールの ID |
+| `ADMIN_ROLE_ID` | 管理者ロールの ID |
+
+## Cloudflare へのデプロイ
+
+GitHub リポジトリを Cloudflare ダッシュボードからインポートしてデプロイします。**順序が重要です**: インポートすると即座にビルドとデプロイが走るため、先に D1 の作成と `database_id` の差し替えを済ませてください。プレースホルダのままインポートすると初回デプロイが失敗します。
+
+1. 上記の **D1 データベース** を作成し、`wrangler.toml` の `database_id` を実際の ID に差し替えて、`main` ブランチへ反映（push）する
+2. Cloudflare ダッシュボードで **Workers & Pages** → **Create** → **Import a repository** を選び、この GitHub リポジトリを選択する
+3. Worker 名は `camera-rental` とする（`wrangler.toml` の `name` と一致させる）
+4. ビルド設定はデフォルトのまま（ビルドコマンドは不要、デプロイコマンドは `npx wrangler deploy`）
+5. Worker の **Settings** → **Variables and Secrets** で、上記の Secret と環境変数を登録する
+6. デプロイ完了後、表示された URL にアクセスして `機材貸出（準備中）` のページが表示されることを確認する
+
+## ディレクトリ構成
+
+```
+.
+├── public/          # 静的アセット（HTML / CSS）
+├── src/index.ts     # Hono アプリ（Workers のエントリーポイント）
+├── migrations/      # D1 のマイグレーション SQL 置き場（現在は空）
+├── wrangler.toml    # Workers / D1 / アセットの設定
+└── package.json
+```
