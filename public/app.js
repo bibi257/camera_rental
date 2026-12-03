@@ -9,6 +9,7 @@
     repair: "修理中",
     retired: "廃棄"
   };
+
   var SESSION_EXPIRED = "セッションが切れました。Discordでログインし直してください。";
   var NETWORK_ERROR = "通信に失敗しました。接続を確認して、もう一度お試しください。";
   var SERVER_ERROR = "サーバーでエラーが発生しました。時間をおいて、もう一度お試しください。";
@@ -231,8 +232,14 @@
     loadEquipment();
   }
 
+  // 状態は色ではなく形と文字で示す（形は CSS で描く。フォントに無い字形を使わないため）
   function badge(status) {
-    return make("span", "badge badge-" + status, STATUS_LABEL[status] || status);
+    var node = make("span", "badge badge-" + status);
+    var mark = make("span", "badge-mark mark-" + status);
+    mark.setAttribute("aria-hidden", "true");
+    node.appendChild(mark);
+    node.appendChild(document.createTextNode(STATUS_LABEL[status] || status));
+    return node;
   }
 
   function addFact(list, label, value) {
@@ -267,13 +274,22 @@
     return null;
   }
 
-  // 機材の画像（カード上部）。読み込みに失敗したら画像要素ごと消し、壊れた表示を残さない
+  // 写真なしの枠（ファインダーの四隅。四隅のうち2つは疑似要素、残りは下の span）
+  function photoNone() {
+    var box = make("div", "card-photo card-photo-none");
+    box.appendChild(make("span", "corner corner-tr"));
+    box.appendChild(make("span", "corner corner-bl"));
+    box.appendChild(document.createTextNode("写真なし"));
+    return box;
+  }
+
+  // 機材の画像（カード上部）。読み込みに失敗したら写真なしの枠に差し替え、壊れた表示を残さない
   function cardImage(item) {
     var img = make("img", "card-image");
     img.alt = item.name + "の写真";
     img.loading = "lazy";
     img.addEventListener("error", function () {
-      img.remove();
+      img.replaceWith(photoNone());
     });
     img.src = "/api/equipment/" + encodeURIComponent(item.id) + "/image";
     return img;
@@ -282,27 +298,31 @@
   function buildCard(item) {
     var li = make("li", "card card-" + item.status);
 
-    if (item.has_image) li.appendChild(cardImage(item));
+    li.appendChild(item.has_image ? cardImage(item) : photoNone());
+
+    var body = make("div", "card-body");
 
     var head = make("div", "card-head");
     head.appendChild(make("h3", "card-name", item.name));
     head.appendChild(badge(item.status));
-    li.appendChild(head);
+    body.appendChild(head);
 
     var facts = make("dl", "facts");
     addFact(facts, "ID", item.id);
     addFact(facts, "種類", item.category);
-    li.appendChild(facts);
+    body.appendChild(facts);
 
     if (item.status === "lent") {
       var when = formatJst(item.borrowed_at);
       var text = (item.borrower_name || "部員") + "さんが貸出中" + (when ? "（" + when + "）" : "");
-      li.appendChild(make("p", "lent-info", text));
+      body.appendChild(make("p", "lent-info", text));
     }
-    if (item.note) li.appendChild(make("p", "note", item.note));
+    if (item.note) body.appendChild(make("p", "note", item.note));
 
     var action = actionButton(item);
-    if (action) li.appendChild(action);
+    if (action) body.appendChild(action);
+
+    li.appendChild(body);
     return li;
   }
 

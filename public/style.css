@@ -510,3 +510,326 @@ main {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* ---------- 利用者画面：機材カタログ ----------
+   body.catalog（利用者画面のみ）の中だけで効く。管理画面は上の共通ルールのまま。
+   色は中立のみ。角丸・影・グラデーションなし。太字は機材名とボタンだけ。 */
+
+body.catalog {
+  --bg: #f6f8f7;
+  --surface: #f6f8f7;
+  --ink: #000000;
+  --muted: var(--ink);
+  --line: #e5e5e5;
+  --rule-soft: #b2b2b2;   /* 線・装飾のみ。文字には使わない */
+  --face: #0f0e12;        /* 暗い面（主ボタン） */
+  --face-ink: #f2f2ef;
+  --focus: #000000;
+
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 400;
+}
+
+@media (prefers-color-scheme: dark) {
+  body.catalog {
+    --bg: #0f0e12;
+    --surface: #0f0e12;
+    --ink: #f2f2ef;
+    --line: #2c2b31;
+    --face: #f2f2ef;
+    --face-ink: #0f0e12;
+    --focus: #f2f2ef;
+  }
+}
+
+body.catalog .app-title,
+body.catalog .lead,
+body.catalog .block-title,
+body.catalog .guest-note,
+body.catalog .status-text,
+body.catalog .user-name {
+  font-weight: 300;
+}
+
+body.catalog .app-title {
+  font-size: 1.125rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+body.catalog .lead {
+  font-size: 1.0625rem;
+  font-weight: 400;
+}
+
+body.catalog .block-title {
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  margin-bottom: 16px;
+}
+
+body.catalog .app-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+/* ボタン：枠は文字色、地は面の色。主ボタンは暗い面 */
+body.catalog .btn {
+  border-radius: 0;
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+body.catalog .btn-ghost {
+  background: var(--surface);
+}
+
+body.catalog .btn-primary {
+  background: var(--face);
+  border-color: var(--face);
+  color: var(--face-ink);
+}
+
+body.catalog .app-header .btn {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+body.catalog .guest > .btn {
+  min-height: 52px;
+}
+
+/* 種類チップ：区切り線で並ぶセグメント。選択中は太字と下線（色は使わない） */
+body.catalog .chips {
+  gap: 0;
+  padding: 0;
+  margin-bottom: 16px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+body.catalog .chip {
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 300;
+}
+
+body.catalog .chip + .chip {
+  border-left: 1px solid var(--line);
+}
+
+body.catalog .chip[aria-pressed="true"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+
+/* 機材カード：写真がカードの上端から横幅いっぱい。罫線で区切る */
+body.catalog .stack {
+  gap: 16px;
+}
+
+body.catalog .card {
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0;
+}
+
+body.catalog .card-body {
+  padding: 14px 16px 16px;
+}
+
+body.catalog .card-image,
+body.catalog .card-photo-none {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+body.catalog .card-image {
+  object-fit: cover;
+  background: var(--line);
+}
+
+/* 写真なしの枠：ファインダーの四隅だけを細線で描く */
+body.catalog .card-photo-none {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 300;
+}
+
+body.catalog .card-photo-none::before,
+body.catalog .card-photo-none::after,
+body.catalog .card-photo-none .corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 0 solid var(--ink);
+}
+
+body.catalog .card-photo-none::before {
+  content: "";
+  top: 16px;
+  left: 16px;
+  border-top-width: 1px;
+  border-left-width: 1px;
+}
+
+body.catalog .card-photo-none::after {
+  content: "";
+  right: 16px;
+  bottom: 16px;
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+
+body.catalog .card-photo-none .corner-tr {
+  top: 16px;
+  right: 16px;
+  border-top-width: 1px;
+  border-right-width: 1px;
+}
+
+body.catalog .card-photo-none .corner-bl {
+  left: 16px;
+  bottom: 16px;
+  border-left-width: 1px;
+  border-bottom-width: 1px;
+}
+
+/* 貸出中：写真を白黒にして薄くする */
+body.catalog .card-lent .card-image,
+body.catalog .card-lent .card-photo-none {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+body.catalog .card-name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+/* 状態：記号＋文字。色地・角丸は使わない */
+body.catalog .badge {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+body.catalog .badge-mark {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin-right: 5px;
+  vertical-align: -0.05em;
+}
+
+/* 貸出可能: 塗りの四角 */
+body.catalog .mark-available {
+  background: currentColor;
+}
+
+/* 貸出中: 左半分だけ塗った四角 */
+body.catalog .mark-lent {
+  border: 1.5px solid currentColor;
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+/* 修理中・廃棄: 白抜きの四角 */
+body.catalog .mark-repair,
+body.catalog .mark-retired {
+  border: 1.5px solid currentColor;
+}
+
+body.catalog .facts {
+  margin-top: 10px;
+  font-weight: 300;
+}
+
+body.catalog .lent-info {
+  margin-top: 10px;
+  font-weight: 400;
+}
+
+body.catalog .note {
+  font-weight: 300;
+}
+
+body.catalog .card-body > .btn {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 14px;
+}
+
+/* 自分の貸出中：罫線と余白でカタログの体裁に揃える */
+body.catalog #mine-list {
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 640px) {
+  body.catalog #mine-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+body.catalog .row {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+body.catalog .row-name {
+  font-weight: 700;
+}
+
+body.catalog .row-meta {
+  font-weight: 300;
+}
+
+body.catalog .row > .btn {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 0;
+}
+
+/* トースト：暗い面の帯。影なし。失敗は下辺の細線で示す */
+body.catalog .toast {
+  background: var(--face);
+  color: var(--face-ink);
+  font-weight: 400;
+  box-shadow: none;
+}
+
+body.catalog .toast-error {
+  box-shadow: inset 0 -4px 0 var(--rule-soft);
+}
