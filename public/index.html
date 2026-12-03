@@ -5,24 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>機材貸出</title>
   <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
 </head>
 <body>
+  <header class="app-header">
+    <h1 class="app-title">機材貸出</h1>
+    <div id="user-area" class="user" hidden>
+      <span id="user-name" class="user-name"></span>
+      <button id="logout-btn" type="button" class="btn btn-ghost">ログアウト</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
   <main>
-    <h1>機材貸出（準備中）</h1>
-    <p>サーバー接続: <span id="health">確認中…</span></p>
+    <p id="boot" class="status-text">読み込み中…</p>
+
+    <section id="view-guest" class="guest" hidden>
+      <p class="lead">部の機材（カメラなど）の貸出状況を確認して、借りたり返したりできます。</p>
+      <p class="guest-note">部の Discord サーバーに参加していて、部員ロールがあるアカウントでログインしてください。</p>
+      <p id="guest-message" class="guest-message" hidden></p>
+      <a class="btn btn-primary btn-block" href="/auth/login">Discordでログイン</a>
+    </section>
+
+    <div id="view-app" hidden>
+      <section class="block" aria-labelledby="mine-heading">
+        <h2 id="mine-heading" class="block-title">自分の貸出中</h2>
+        <p id="mine-status" class="status-text" hidden></p>
+        <ul id="mine-list" class="stack" hidden></ul>
+      </section>
+
+      <section class="block" aria-labelledby="list-heading">
+        <h2 id="list-heading" class="block-title">機材一覧</h2>
+        <div id="chips" class="chips" role="group" aria-label="種類で絞り込み"></div>
+        <p id="list-status" class="status-text" hidden></p>
+        <ul id="equipment-list" class="stack" hidden></ul>
+      </section>
+    </div>
   </main>
-  <script>
-    fetch("/api/health")
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        document.getElementById("health").textContent = data.ok ? "接続OK" : "接続NG";
-      })
-      .catch(function () {
-        document.getElementById("health").textContent = "接続NG";
-      });
-  </script>
 </body>
 </html>

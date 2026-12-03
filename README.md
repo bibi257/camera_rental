@@ -2,7 +2,7 @@
 
 部活用の機材貸出 Web アプリです。機材の貸出・返却の管理を行うことを目的としています。
 
-> 開発中です。DB と API、Discord OAuth ログインは実装済み。画面の作り込み・Discord 通知・管理画面は未実装です。
+> 開発中です。DB と API、Discord OAuth ログイン、利用者向け画面は実装済み。Discord 通知・管理画面は未実装です。
 
 ## 概要
 
@@ -162,6 +162,20 @@ Discord OAuth でログインします。流れは次のとおりです。
 **dev-login はローカル専用です。** `ENABLE_DEV_LOGIN=1` のときだけ有効になり、それ以外は 404 を返します。この値は `.dev.vars`（ローカル）にだけ設定し、本番の Worker には設定しないでください。
 
 Cookie の属性は HttpOnly / Secure / SameSite=Lax / Path=/ / Max-Age 30 日です。ローカル（`http://localhost`）でも Secure 付きで発行するため、Secure Cookie を扱えないブラウザでは動作しない場合があります。
+
+## 画面
+
+フレームワークなしの HTML / CSS / JavaScript で、`public/` に置いています。
+
+- `index.html` … 骨組み。未ログイン時は「Discordでログイン」ボタン（`/auth/login`）を表示
+- `app.js` … `/api/me` でログイン状態を確認し、自分の貸出中・種類フィルタ・機材一覧を描画。「借りる」「返却する」「ログアウト」を行う
+- `style.css` … スマホ優先のスタイル。`prefers-color-scheme` があればダークモードにも対応
+
+表示のルール:
+
+- 状態バッジは 貸出可能（緑）／貸出中（琥珀）／修理中（灰青）／廃棄（灰）。赤は使わず、色と文字の両方で区別する
+- 貸出日時は UTC で保存されているため、画面では JST に変換して「12/4 15:30」の形で表示する
+- API から来た文字列は `textContent` で描画する（`innerHTML` には入れない）
 
 ## ディレクトリ構成
 
