@@ -57,7 +57,9 @@ database_id = "7792801b-44f0-4082-893f-def21f4850fd"
 
 ## データベース
 
-スキーマは `migrations/` の SQL で管理します（現在は `0001_init.sql`）。
+スキーマは `migrations/` の SQL で管理します（現在は `0001_init.sql` と `0002_equipment_image.sql`）。
+
+- `0002_equipment_image.sql` は機材画像用の列（`image_data` / `image_type`）を追加します。既存の `location` 列は削除せず残しますが、画面と API では使いません。既存の DB に未適用なら、下記の適用コマンドで 0002 も適用されます。
 
 マイグレーションの適用:
 
@@ -153,7 +155,8 @@ Discord OAuth でログインします。流れは次のとおりです。
 | GET | `/api/me` | 要 | 自分の `id` / `name` / `is_admin` |
 | POST | `/auth/logout` | 不要 | セッション Cookie を消す |
 | POST | `/auth/dev-login` | 不要 | `{ "member_id": 1 }` で指定部員としてログイン（**ローカル専用**） |
-| GET | `/api/equipment` | 要 | 機材一覧（id 順）。`?category=` で絞り込み。`status` は `lent` / `available` / `repair` / `retired` |
+| GET | `/api/equipment` | 要 | 機材一覧（id 順）。`?category=` で絞り込み。`status` は `lent` / `available` / `repair` / `retired`。`has_image`（真偽値）で画像の有無を返す（画像本体は含まない） |
+| GET | `/api/equipment/:id/image` | 要 | 機材の画像をバイナリで返す（`Content-Type` は保存時の形式）。`Cache-Control: private, no-cache`。画像がなければ 404 |
 | GET | `/api/categories` | 要 | 種類の一覧（重複なし、名前順） |
 | POST | `/api/loans` | 要 | `{ "equipment_id": "CAM01" }` で借りる（201）。修理中・廃棄済み・貸出中は 409 |
 | POST | `/api/loans/:id/return` | 要 | 自分の未返却の貸出を返却する。他人の貸出は 403 |
@@ -167,12 +170,16 @@ Discord OAuth でログインします。流れは次のとおりです。
 | PATCH | `/api/admin/members/:id` | `{ "is_active": true/false }` で有効／無効を切り替える。存在しなければ 404、真偽値でなければ 400、**自分自身を無効化しようとすると 400** |
 | GET | `/api/admin/loans` | 貸出中の一覧（借りた順）。`{ loan_id, equipment_id, equipment_name, member_id, member_name, borrowed_at }` |
 | POST | `/api/admin/loans/:id/return` | 管理者による代理返却。存在しなければ 404、返却済みなら 409。`returned_by_member_id` は操作した管理者。通知は借りていた人を主語にする |
-| POST | `/api/admin/equipment` | `{ id, name, category, location?, note? }` で機材を追加（201）。`id` は半角英数字と `-` `_` の 1〜32 文字、`name` / `category` は必須、重複 ID は 409 |
-| PATCH | `/api/admin/equipment/:id` | `{ name?, category?, location?, condition?, note? }` の部分更新。`condition` は `available` / `repair` / `retired`、`name` / `category` を空にすると 400、存在しなければ 404 |
+| POST | `/api/admin/equipment` | `{ id, name, category, note? }` で機材を追加（201）。`id` は半角英数字と `-` `_` の 1〜32 文字、`name` / `category` は必須、重複 ID は 409 |
+| PATCH | `/api/admin/equipment/:id` | `{ name?, category?, condition?, note? }` の部分更新。`condition` は `available` / `repair` / `retired`、`name` / `category` を空にすると 400、存在しなければ 404 |
+| PUT | `/api/admin/equipment/:id/image` | 画像の登録・差し替え。ボディは画像の生バイナリ。`Content-Type` は `image/jpeg` / `image/png` / `image/webp` のいずれか（それ以外は 400）。1MB 以下（超えると 400）。中身の先頭バイト（マジックナンバー）が `Content-Type` と一致しなければ 400。存在しなければ 404。成功は `{ "ok": true }` |
+| DELETE | `/api/admin/equipment/:id/image` | 画像を削除する（画像がなくても成功）。存在しなければ 404。成功は `{ "ok": true }` |
 
 - 機材の削除はありません。廃棄は `condition: "retired"` で表します。
 - `condition` は全 API で `available`（良好）/ `repair` / `retired` に統一しています。
 - 管理 API の `is_admin` / `is_active` は真偽値で返します。
+- 保管場所（`location`）は API のレスポンスからも入力からも外しました。送られても無視されます（機材の追加・更新の対象にはなりません）。
+- 画像は D1 の BLOB（`image_data`）に保存します（R2 は使いません）。画面で長辺 1024px 以下・JPEG 品質 0.85 に縮小してから送るため、通常は数百 KB 以下になります。
 
 ## Discord 通知
 
@@ -209,7 +216,9 @@ Cookie の属性は HttpOnly / Secure / SameSite=Lax / Path=/ / Max-Age 30 日�
 - `index.html` … 骨組み。未ログイン時は「Discordでログイン」ボタン（`/auth/login`）を表示
 - `app.js` … `/api/me` でログイン状態を確認し、自分の貸出中・種類フィルタ・機材一覧を描画。「借りる」「返却する」「ログアウト」を行う
 - `style.css` … スマホ優先のスタイル。`prefers-color-scheme` があればダークモードにも対応
-- `admin.html` / `admin.js` … 管理画面。管理者でなければ「管理者権限がありません」とトップへのリンクだけを出す。節は「貸出中の機材（代理返却）」「機材管理（追加・編集・状態の変更）」「部員管理（有効／無効の切替。自分自身の行には出さない）」の 3 つ。トップ画面のヘッダーの「管理」リンクは管理者にだけ表示する
+- `admin.html` / `admin.js` … 管理画面。管理者でなければ「管理者権限がありません」とトップへのリンクだけを出す。節は「貸出中の機材（代理返却）」「機材管理（追加・編集・状態の変更・画像）」「部員管理（有効／無効の切替。自分自身の行には出さない）」の 3 つ。トップ画面のヘッダーの「管理」リンクは管理者にだけ表示する
+- 機材の画像: 管理画面の編集カードでファイルを選ぶと、ブラウザで縮小してから PUT します。画像があるカードは上部に画像を表示します（`app.js`）。画像の読み込みに失敗した場合は画像を出しません。
+- 画像はブラウザにキャッシュさせないため、差し替えは次の表示で反映されます。
 
 表示のルール:
 
