@@ -10,8 +10,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "camera-rental-db"
-# NOTE: 下記 database_id はプレースホルダです。
-# D1 データベース作成後（`npx wrangler d1 create camera-rental-db`）に、
-# 表示された実際の database_id へ差し替えてください。
-database_id = "00000000-0000-0000-0000-000000000000"
+# database_id は D1 作成時に発行された実際の ID（秘密情報ではありません）。
+# D1 を作り直した場合は、新しい ID へ差し替えてください。
+database_id = "7792801b-44f0-4082-893f-def21f4850fd"
 migrations_dir = "migrations"
