@@ -21,13 +21,13 @@ function displayMember(member: { name: string; discord_id: string | null }): str
 }
 
 function displayEquipment(equipment: { id: string; name: string }): string {
-  return `${equipment.id}（${plainName(equipment.name)}）`;
+  return `${plainName(equipment.name)}（${equipment.id}）`;
 }
 
 export type BorrowedItem = { id: string; name: string; due_date: string | null };
 
 // 純粋関数。貸出の通知文を組み立てる。備考は載せない。
-// 1 点: 「📷 @A が CAM01（α7 III）を借りました（返却予定 12/10(木)）」
+// 1 点: 「📷 @A が α7 III（CAM01）を借りました（返却予定 12/10(木)）」
 // 複数: 1 通にまとめ、同じ返却日なら見出しに、違う返却日なら行ごとに返却日を付ける。
 export function buildBorrowMessage(
   member: { name: string; discord_id: string | null },
