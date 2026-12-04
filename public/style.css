@@ -79,6 +79,9 @@
   --r-paper: 14px;
   --tap: 44px;
   --content-max: 640px;
+  --photo-w-sm: 96px;   /* 写真の大きさは固定（4:3）。スマホの利用者画面：左の列 */
+  --photo-h-sm: 72px;
+  --photo-h: 160px;     /* 640px 以上の利用者画面と管理画面：上に横幅いっぱい */
 
   /* 影 */
   --shadow-sticky: 0 1px 1px rgb(120 80 50 / 0.07),
@@ -105,6 +108,19 @@
 
 [hidden] {
   display: none !important;
+}
+
+/* 見えないが、読み上げとフォーカスには残す */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 html {
@@ -299,7 +315,7 @@ main {
   gap: var(--sp-2);
   min-height: var(--tap);
   padding: var(--sp-2) var(--sp-4);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r-el);
   background: transparent;
   color: var(--text);
@@ -314,7 +330,7 @@ main {
 }
 
 .btn:hover {
-  border-color: var(--line-strong);
+  border-color: var(--text-2);
 }
 
 /* 主ボタン：柿の面に濃い文字。画面ごとの主操作（ログイン・追加・シートの確定・固定バー）だけ */
@@ -334,13 +350,13 @@ main {
 /* 一覧の各行・各カードの進む操作は塗らない：濃い枠と太字 */
 .stack .btn-primary {
   background: transparent;
-  border-color: var(--line-strong);
+  border-color: var(--text-2);
   color: var(--text);
 }
 
 .stack .btn-primary:hover {
   background: var(--surface);
-  border-color: var(--text-2);
+  border-color: var(--text);
 }
 
 .btn-ghost {
@@ -553,15 +569,19 @@ main {
   margin-top: var(--sp-3);
 }
 
-/* 機材画像（管理画面：カード上部、利用者画面：左の列） */
+/* 機材画像：枠の大きさは固定。写真は切らずに枠の中へ収める（白い背景の製品写真が多いので地は surface）
+   管理画面：カード上部、利用者画面：スマホは左の列、640px 以上は上 */
 .card-image {
   display: block;
   width: 100%;
-  height: 160px;
+  max-width: 100%;
+  height: var(--photo-h);
   margin-bottom: var(--sp-3);
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 2px;
-  background: var(--muted);
+  background: var(--surface);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
 }
 
 /* 写真なしの枠：ファインダーの四隅だけを線で描く */
@@ -619,7 +639,7 @@ main {
 /* 利用者画面のカード：左に写真の列、点線で区切って右に本文、右上に選択の丸 */
 .catalog .card {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: calc(var(--photo-w-sm) + var(--sp-3) + var(--sp-2)) minmax(0, 1fr);
   grid-template-areas: "photo body";
   align-items: start;
   padding: 0;
@@ -628,9 +648,8 @@ main {
 .catalog .card .card-image,
 .catalog .card .card-photo-none {
   grid-area: photo;
-  width: auto;
-  height: auto;
-  aspect-ratio: 4 / 3;
+  width: var(--photo-w-sm);
+  height: var(--photo-h-sm);
   margin: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-3);
 }
 
@@ -895,6 +914,180 @@ body.has-selection main {
   font-size: var(--fs-sm);
 }
 
+/* ---------- 日付欄（datepicker.js）：標準のカレンダーの代わり ---------- */
+
+/* 日付を出すボタン：入力欄と同じく、枠なしで下に点線 */
+.date-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--sp-1) 0;
+  border: 0;
+  border-bottom: 1.5px dotted var(--rule-dotted);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-input);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.date-button.is-empty {
+  color: var(--text-2);
+}
+
+.date-button[aria-expanded="true"] {
+  border-bottom: 2px solid var(--focus);
+}
+
+/* カレンダーの記号：CSS の線で描く（上の太い線＝綴じ） */
+.date-button-icon {
+  flex: none;
+  width: 16px;
+  height: 15px;
+  border: 1.5px solid var(--text-2);
+  border-top-width: 4px;
+  border-radius: 2px;
+}
+
+.cal {
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-box);
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cal-title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-nav {
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-el);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.375rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cal-nav:hover:not(:disabled) {
+  background: var(--muted);
+}
+
+.cal-nav:disabled {
+  color: var(--line);
+  cursor: default;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cal-week {
+  padding: var(--sp-1) 0 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.cal-day {
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-el);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.cal-day:hover:not([aria-disabled="true"]) {
+  background: var(--muted);
+}
+
+/* 今日：濃い柿の太字に下線 */
+.cal-day[aria-current="date"] {
+  color: var(--accent-ink);
+  font-weight: var(--fw-bold);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* 選んだ日：薄い柿の面に濃い柿の文字と細い輪（色だけに頼らない） */
+.cal-day[aria-pressed="true"],
+.cal-day[aria-pressed="true"]:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: var(--fw-bold);
+  box-shadow: inset 0 0 0 1.5px var(--accent-ink);
+}
+
+/* 選べない日（返却日の上限の先・過去など） */
+.cal-day[aria-disabled="true"] {
+  color: var(--line-strong);
+  cursor: default;
+}
+
+.cal-day:focus-visible,
+.cal-nav:focus-visible {
+  outline-offset: 0;
+}
+
+.cal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  margin-top: 2px;
+  border-top: 1px dotted var(--rule-dotted);
+}
+
+.cal-text {
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-el);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-label);
+  cursor: pointer;
+}
+
+.cal-text:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cal-close {
+  margin-left: auto;
+  color: var(--text-2);
+}
+
 /* ---------- 下から出るシート（dialog）：メモ用紙 ---------- */
 
 .sheet {
@@ -1119,6 +1312,29 @@ body.has-selection main {
   border-top: 1.5px dotted var(--rule-dotted);
 }
 
+/* 編集欄の開閉（「編集する」で開く） */
+.admin-details {
+  margin-top: var(--sp-3);
+}
+
+.admin-details > summary {
+  width: 100%;
+  list-style: none;
+}
+
+.admin-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-details .when-open,
+.admin-details[open] .when-closed {
+  display: none;
+}
+
+.admin-details[open] .when-open {
+  display: inline;
+}
+
 /* 画像の操作（サムネイル・ファイル選択・削除） */
 .image-admin {
   display: grid;
@@ -1135,31 +1351,52 @@ body.has-selection main {
   margin: 0;
 }
 
+.image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* ファイル選択：標準の表示を隠し、ボタンの見た目のラベルを押して選ぶ */
+.file-pick {
+  position: relative;
+  display: inline-flex;
+}
+
+.file-pick:focus-within .btn {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .thumb {
   display: block;
   width: 120px;
   height: 90px;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 2px;
-  background: var(--muted);
+  background: var(--surface);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
 }
 
 /* ---------- 広い画面 ---------- */
 
 @media (min-width: 640px) {
   #equipment-list {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--sp-4);
   }
 
   .catalog .card {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "photo" "body";
     grid-template-rows: auto 1fr;
   }
 
   .catalog .card .card-image,
   .catalog .card .card-photo-none {
+    width: calc(100% - var(--sp-3) * 2);
+    height: var(--photo-h);
     margin: var(--sp-3);
   }
 

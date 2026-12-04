@@ -32,7 +32,9 @@
     me: null,   // /api/me の結果（自分の行の判定に使う）
     busy: false,
     // 画像の URL に付ける版番号。差し替え後に古いサムネイルを出さないため、画像を変えるたびに更新する。
-    imageVersion: String(Date.now())
+    imageVersion: String(Date.now()),
+    // 編集欄を開いている機材の ID。一覧を描き直しても開いたままにする
+    openEditors: {}
   };
   var toastTimer = null;
 
@@ -305,13 +307,20 @@
       box.appendChild(make("p", "status-text", "画像はまだ登録されていません。"));
     }
 
-    var file = make("input");
+    // ファイル選択は標準の表示（英語の「Choose File」など）を隠し、ほかのボタンと同じ見た目のラベルにする
+    var row = make("div", "image-actions");
+    var pick = make("label", "file-pick");
+    var file = make("input", "visually-hidden");
     file.type = "file";
     file.accept = "image/*";
     file.dataset.action = "upload-image";
     file.dataset.equipmentId = item.id;
     file.dataset.name = item.name;
-    box.appendChild(labelled(item.has_image ? "画像を差し替える" : "画像を選ぶ", file));
+    file.setAttribute("aria-label", item.name + (item.has_image ? "の画像を差し替える" : "の画像を選ぶ"));
+    pick.appendChild(file);
+    pick.appendChild(make("span", "btn btn-ghost", item.has_image ? "画像を差し替える" : "画像を選ぶ"));
+    row.appendChild(pick);
+    box.appendChild(row);
 
     if (item.has_image) {
       var del = make("button", "btn btn-ghost", "画像を削除");
@@ -320,7 +329,7 @@
       del.dataset.equipmentId = item.id;
       del.dataset.name = item.name;
       del.setAttribute("aria-label", item.name + "の画像を削除する");
-      box.appendChild(del);
+      row.appendChild(del);
     }
     return box;
   }
@@ -342,7 +351,20 @@
     facts.appendChild(make("dd", "", item.category));
     li.appendChild(facts);
 
-    li.appendChild(buildImageBlock(item));
+    // 編集欄（画像・名前・種類・備考・状態）は「編集する」で開く。スマホで一覧が長くなりすぎないように
+    var details = make("details", "admin-details");
+    details.open = !!state.openEditors[item.id];
+    details.addEventListener("toggle", function () {
+      if (details.open) state.openEditors[item.id] = true;
+      else delete state.openEditors[item.id];
+    });
+    var summary = make("summary", "btn btn-ghost");
+    summary.appendChild(make("span", "when-closed", "編集する"));
+    summary.appendChild(make("span", "when-open", "編集を閉じる"));
+    summary.appendChild(make("span", "visually-hidden", "（" + item.name + "）"));
+    details.appendChild(summary);
+
+    details.appendChild(buildImageBlock(item));
 
     var form = make("form", "admin-edit");
     form.noValidate = true;
@@ -358,7 +380,8 @@
     save.setAttribute("aria-label", item.name + "の変更を保存する");
     form.appendChild(save);
 
-    li.appendChild(form);
+    details.appendChild(form);
+    li.appendChild(details);
     return li;
   }
 
