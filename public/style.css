@@ -1,6 +1,11 @@
-/* 機材貸出 — スマホ優先。主調は「藍」1 色。状態は色・印の形・文字の 3 つで区別する（赤は使わない）
-   色は OKLCH（色相 258）で設計し、コントラストを実測した値を 16 進で書いている。
-   利用者画面（body.catalog）と管理画面は同じトークン・同じ部品を使う。 */
+/* 機材貸出 — スマホ優先。メモ用紙と付箋の見た目（期日帳と同じ書式）
+   ・1色1役割：柿色の面は主ボタンだけ。薄い柿の面＋濃い柿の文字は「選んだもの」だけ。
+     赤は返却超過・失敗だけ。それ以外の状態は色を持たせず、印の形と文字で区別する
+   ・文字は IBM Plex Sans JP、太さは 400 と 600 の2段だけ
+   ・角は 4px（付箋・紙）・6px（ボタン・チップ・判子）・10px（欄の帯・パネル）・14px（シート）
+   ・影は付箋（機材カード）・紙（一覧のパネル）・シート・固定バーだけ。ぼかしは使わない
+   ・地の紙の繊維は assets/texture/paper-grain.webp（期日帳で作った自作の素材。外部の素材なし）
+   ・利用者画面（body.catalog）と管理画面は同じトークン・同じ部品を使う */
 
 /* ---------- トークン ---------- */
 
@@ -8,74 +13,79 @@
   color-scheme: light dark;
 
   /* 面と文字 */
-  --bg: light-dark(#f3f6fa, #0f1318);
-  --surface: light-dark(#fdfdff, #181c22);
-  --surface-sunken: light-dark(#e5eaf0, #23282f);  /* 写真の下地・無効のボタン */
-  --text: light-dark(#16202e, #e8ebf1);
-  --text-2: light-dark(#505966, #abb2bb);          /* 補足。bg・surface・surface-sunken の上で 5.8:1 以上 */
-  --line: light-dark(#d7dbe1, #2e333a);            /* 区切りの線（装飾） */
-  --line-strong: light-dark(#79818c, #6d7580);     /* 入力欄・副ボタンの枠（3:1 以上） */
+  --bg: light-dark(#f3f0ea, #191511);              /* 和紙の地 */
+  --surface: light-dark(#fdfeff, #201c18);
+  --paper: light-dark(#fffdf9, #201c18);           /* 紙（一覧のパネル・シート・フォーム） */
+  --sticky: light-dark(#fff6e5, #2e2820);          /* 付箋（機材カード） */
+  --muted: light-dark(#eceff2, #292420);           /* 写真の下地・無効のボタン */
+  --text: light-dark(#1b2025, #edebe8);
+  --text-2: light-dark(#53595f, #b4b0ac);          /* 補足 */
+  --line: light-dark(#dbdee2, #37322d);            /* 区切りの線（装飾） */
+  --line-strong: light-dark(#82878c, #827d77);     /* 枠のボタン・判子の枠（3:1 以上） */
+  --rule-dotted: light-dark(#958a80, #6f757b);     /* 点線の罫・入力欄の下線（3:1 以上） */
 
-  /* 藍：進む操作・選択中・フォーカスだけに使う */
-  --accent: light-dark(#284d83, #9ac0f8);
-  --accent-hover: light-dark(#173c70, #b5d3ff);
-  --on-accent: light-dark(#fafcfe, #0d1624);
-  --accent-soft: light-dark(#dce9fc, #203149);
-  --focus: light-dark(#1c65c8, #8dbfff);
+  /* 柿：主ボタンの面だけ／選んだものの面と文字 */
+  --accent: #e9a679;
+  --accent-hover: #e2955f;
+  --on-accent: #291507;
+  --accent-soft: light-dark(#fbede4, #412c1e);
+  --accent-ink: light-dark(#8a5435, #f3c2a3);
+  --focus: var(--accent-ink);
 
-  /* 状態：文字色（印も同じ色）と地の色 */
-  --s-available-fg: light-dark(#195c2e, #8fe1a1);
-  --s-available-bg: light-dark(#d9f3dd, #17321e);
-  --s-lent-fg: light-dark(#7b4c00, #fac871);
-  --s-lent-bg: light-dark(#fce9c2, #3f2c10);
-  --s-overdue-fg: light-dark(#7e3400, #ffb474);
-  --s-overdue-bg: light-dark(#ffd9ba, #4d2809);
-  --s-reserved-fg: light-dark(#284d83, #a7c9fc);
-  --s-reserved-bg: light-dark(#dfecff, #1e2e47);
-  --s-repair-fg: light-dark(#3c4958, #bec9d4);
-  --s-repair-bg: light-dark(#dfe5ec, #262c33);
-  --s-retired-fg: light-dark(#5a5e63, #a7abb1);
-  --s-retired-bg: light-dark(#e6e8eb, #24272a);
+  /* 赤：返却超過・失敗だけ */
+  --danger: light-dark(#a21a1b, #ff958d);
+  --danger-bg: light-dark(#ffedeb, #381e1c);
 
-  /* トースト：文字色と背景色を入れ替えた帯。失敗は下辺の琥珀の線 */
-  --toast-bg: var(--text);
-  --toast-ink: var(--bg);
-  --toast-error-bar: light-dark(#efa831, #9d6300);
-  --backdrop: rgb(10 14 20 / 0.5);
+  /* 日付の帯（シートの中） */
+  --strip-date: light-dark(#fdf3ec, #2a2018);
+
+  /* トースト：どちらのテーマでも白い帯 */
+  --band-bg: light-dark(#ffffff, #f4f5f7);
+  --band-text: #1b2025;
+  --band-border: #d5d8db;
+  --band-mark: #8a5435;
+  --band-danger: #a21a1b;
+  --backdrop: light-dark(rgb(20 24 32 / 0.45), rgb(0 0 0 / 0.6));
+
+  --img-grain: url("/assets/texture/paper-grain.webp");
 
   /* 文字 */
-  --font-sans: "IBM Plex Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
-    "BIZ UDPGothic", "Noto Sans JP", Meiryo, sans-serif;
-  --fs-sm: 0.875rem;   /* 14px 補足・ラベル・状態 */
-  --fs-md: 1rem;       /* 16px 本文・ボタン・入力 */
-  --fs-lg: 1.0625rem;  /* 17px 機材名 */
-  --fs-xl: 1.25rem;    /* 20px セクション見出し */
+  --font-sans: "IBM Plex Sans JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+    "Noto Sans JP", "Yu Gothic", system-ui, sans-serif;
+  --fs-xs: 0.75rem;     /* 12px 判子 */
+  --fs-sm: 0.8125rem;   /* 13px 補足・ラベル */
+  --fs-label: 0.875rem; /* 14px 見出しの行・ボタン */
+  --fs-md: 0.9375rem;   /* 15px 本文・機材名 */
+  --fs-input: 1rem;     /* 16px 入力欄（iOS で拡大されない大きさ） */
+  --fs-lg: 1.0625rem;   /* 17px シートの見出し・案内 */
   --fw-regular: 400;
-  --fw-medium: 500;
-  --fw-bold: 700;
+  --fw-bold: 600;
 
   /* 余白（4px 基準） */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
   --sp-4: 16px;
+  --sp-5: 20px;
   --sp-6: 24px;
   --sp-8: 32px;
   --sp-12: 48px;
 
   /* 形 */
-  --r-sm: 6px;     /* バッジ・サムネイル */
-  --r-md: 10px;    /* ボタン・入力欄 */
-  --r-lg: 14px;    /* カード・パネル・シート */
-  --r-pill: 999px; /* チップ */
+  --r-sticky: 4px;
+  --r-el: 6px;
+  --r-box: 10px;
+  --r-paper: 14px;
   --tap: 44px;
-  --tap-lg: 52px;
-  --header-h: 56px;
   --content-max: 640px;
 
-  /* 影：浮いているもの（固定バー・シート・トースト）だけ。ダークでは面の明るさで奥行きを出す */
-  --shadow-overlay: 0 -1px 2px rgb(20 32 56 / 0.06), 0 -8px 24px -8px rgb(20 32 56 / 0.18);
-  --shadow-toast: 0 2px 4px rgb(20 32 56 / 0.10), 0 8px 20px -6px rgb(20 32 56 / 0.30);
+  /* 影 */
+  --shadow-sticky: 0 1px 1px light-dark(rgb(120 80 50 / 0.07), rgb(0 0 0 / 0.4)),
+    0 9px 12px -8px light-dark(rgb(120 80 50 / 0.32), rgb(0 0 0 / 0.75));
+  --shadow-sheet: 0 1px 2px light-dark(rgb(120 80 50 / 0.06), rgb(255 255 255 / 0.04)),
+    0 7px 14px -9px light-dark(rgb(120 80 50 / 0.24), rgb(0 0 0 / 0.7));
+  --shadow-paper: 0 -1px 3px light-dark(rgb(120 80 50 / 0.05), rgb(255 255 255 / 0.05)),
+    0 -12px 32px -8px light-dark(rgb(120 80 50 / 0.14), rgb(0 0 0 / 0.6));
 
   /* 動き */
   --dur-fast: 120ms;
@@ -96,6 +106,20 @@
   display: none !important;
 }
 
+html {
+  background: var(--bg);
+}
+
+/* 地の紙の繊維。画面に固定した、いちばん後ろの層 */
+html::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--img-grain) 0 0 / 128px repeat;
+}
+
 body {
   margin: 0;
   min-height: 100dvh;
@@ -104,8 +128,9 @@ body {
   font-weight: var(--fw-regular);
   line-height: 1.7;
   color: var(--text);
-  background: var(--bg);
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "palt" 1;
 }
 
 :lang(ja) {
@@ -123,14 +148,12 @@ ul {
   margin: 0;
 }
 
-/* 見出しだけ詰める（本文はベタ組み） */
 h1,
 h2,
 h3,
-.card-name,
-.row-name {
-  font-feature-settings: "palt" 1;
-  line-height: 1.45;
+b,
+strong {
+  font-weight: var(--fw-bold);
 }
 
 /* ID・日付・字数などの数字の幅をそろえる */
@@ -142,7 +165,12 @@ h3,
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- ヘッダー ---------- */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- 刊頭（ヘッダー） ---------- */
 
 .app-header {
   position: sticky;
@@ -152,27 +180,29 @@ h3,
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
-  min-height: var(--header-h);
-  padding: var(--sp-1) var(--sp-4);
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  max-width: none;
+  padding: var(--sp-2) max(var(--sp-4), calc((100% - var(--content-max)) / 2 + var(--sp-4)));
+  padding-top: calc(var(--sp-2) + env(safe-area-inset-top));
+  background: var(--bg) var(--img-grain) 0 0 / 128px repeat;
+  border-bottom: 1.5px dotted var(--rule-dotted);
 }
 
 .app-title {
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
-  letter-spacing: 0.02em;
+  font-size: var(--fs-md);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
 .user {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-1);
   min-width: 0;
 }
 
 .user-name {
+  margin-right: var(--sp-1);
   font-size: var(--fs-sm);
   color: var(--text-2);
   overflow: hidden;
@@ -181,10 +211,21 @@ h3,
   max-width: 9em;
 }
 
+/* 刊頭のボタンは文字だけ（押せる大きさは 44px） */
 .app-header .btn {
   min-height: var(--tap);
-  padding: 0 var(--sp-3);
-  font-weight: var(--fw-medium);
+  padding: 0 var(--sp-2);
+  border-color: transparent;
+  background: none;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+}
+
+.app-header .btn:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* ---------- 本文 ---------- */
@@ -192,20 +233,19 @@ h3,
 main {
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--sp-6) var(--sp-4) var(--sp-12);
+  padding: var(--sp-2) var(--sp-4) var(--sp-12);
 }
 
 .guest {
   display: grid;
   gap: var(--sp-3);
-  padding-top: var(--sp-4);
+  padding-top: var(--sp-8);
 }
 
 .lead {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-lg);
   font-weight: var(--fw-bold);
-  line-height: 1.55;
-  font-feature-settings: "palt" 1;
+  line-height: 1.6;
 }
 
 .guest-note,
@@ -215,7 +255,7 @@ main {
 }
 
 .guest-message {
-  color: var(--text);
+  color: var(--danger);
   font-weight: var(--fw-bold);
 }
 
@@ -223,14 +263,24 @@ main {
   margin-top: var(--sp-3);
 }
 
-.block + .block {
-  margin-top: var(--sp-8);
+.block {
+  margin-top: var(--sp-6);
 }
 
+/* 見出しの行：文字の後ろに点線 */
 .block-title {
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-bold);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   margin-bottom: var(--sp-3);
+  font-size: var(--fs-label);
+  letter-spacing: 0.02em;
+}
+
+.block-title::after {
+  content: "";
+  flex: 1;
+  border-top: 1.5px dotted var(--rule-dotted);
 }
 
 .status-text {
@@ -239,7 +289,7 @@ main {
   color: var(--text-2);
 }
 
-/* ---------- ボタン（主・副・控えめの 3 種類。タップ領域 44px 以上） ---------- */
+/* ---------- ボタン ---------- */
 
 .btn {
   display: inline-flex;
@@ -248,29 +298,31 @@ main {
   gap: var(--sp-2);
   min-height: var(--tap);
   padding: var(--sp-2) var(--sp-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-el);
+  background: transparent;
   color: var(--text);
   font: inherit;
-  font-weight: var(--fw-medium);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-regular);
   line-height: 1.4;
   text-decoration: none;
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out), scale var(--dur-fast) var(--ease-out);
+    border-color var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out);
 }
 
 .btn:hover {
-  background: var(--surface-sunken);
+  border-color: var(--line-strong);
 }
 
-/* 進む操作：藍の塗り＋太字。1 画面・1 カードに 1 つ */
+/* 主ボタン：柿の面に濃い文字。画面ごとの主操作（ログイン・追加・シートの確定・固定バー）だけ */
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
   font-weight: var(--fw-bold);
+  letter-spacing: 0.04em;
 }
 
 .btn-primary:hover {
@@ -278,87 +330,79 @@ main {
   border-color: var(--accent-hover);
 }
 
-/* 一覧の各行・各カードの進む操作は、薄い藍の地に藍の文字（6.9:1）。
-   塗りの主ボタンは、画面ごとの主操作（ログイン・追加・シートの確定・固定バー）だけに残す */
+/* 一覧の各行・各カードの進む操作は塗らない：濃い枠と太字 */
 .stack .btn-primary {
-  background: var(--accent-soft);
-  border-color: var(--accent-soft);
-  color: var(--accent);
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--text);
 }
 
 .stack .btn-primary:hover {
-  background: light-dark(#cddff9, #283c5a);
-  border-color: light-dark(#cddff9, #283c5a);
-  color: var(--accent-hover);
+  background: var(--surface);
+  border-color: var(--text-2);
 }
 
 .btn-ghost {
-  background: var(--surface);
+  color: var(--text);
 }
 
 .btn:active:not(:disabled) {
-  scale: 0.98;
+  translate: 0 1px;
 }
 
 .btn-block {
   display: flex;
   width: 100%;
-  min-height: var(--tap-lg);
 }
 
-/* 無効：薄くするのではなく、沈んだ面と補足の文字色にする（文字は 5.8:1 を保つ） */
+/* 無効：薄くせず、沈んだ面と補足の文字色にする */
 .btn:disabled,
-.btn-primary:disabled {
-  background: var(--surface-sunken);
-  border-color: var(--surface-sunken);
+.btn-primary:disabled,
+.stack .btn-primary:disabled {
+  background: var(--muted);
+  border-color: var(--muted);
   color: var(--text-2);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-regular);
   cursor: not-allowed;
-}
-
-.btn:focus-visible,
-.chip:focus-visible,
-.pick:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
 }
 
 /* ---------- 種類チップ（1 つだけ選べる絞り込み） ---------- */
 
 .chips {
   display: flex;
-  gap: var(--sp-2);
+  gap: var(--sp-1);
   overflow-x: auto;
   margin: 0 calc(var(--sp-4) * -1) var(--sp-3);
-  padding: 2px var(--sp-4) var(--sp-2);
+  padding: 2px var(--sp-4) var(--sp-1);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
 }
 
 .chip {
   flex: none;
   min-height: var(--tap);
-  padding: 0 var(--sp-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--text);
+  padding: 0 var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-el);
+  background: none;
+  color: var(--text-2);
   font: inherit;
   font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
   cursor: pointer;
-  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .chip:hover {
-  background: var(--surface-sunken);
+  color: var(--text);
 }
 
-/* 選択中：塗り・明度差・太さの 3 つで示す */
+/* 選んだチップ：形は同じで、薄い柿の面と濃い柿の文字（色と太さ） */
 .chip[aria-pressed="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
   font-weight: var(--fw-bold);
 }
 
@@ -371,75 +415,91 @@ main {
   gap: var(--sp-3);
 }
 
-/* ---------- 状態（印＋文字。管理画面は文字だけで、地の色で区別） ---------- */
+/* ---------- 判子（状態）：記号＋文字。色を持つのは返却超過の赤だけ ---------- */
 
 .badge {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 1px var(--sp-2);
-  border-radius: var(--r-sm);
-  font-size: var(--fs-sm);
+  gap: 5px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-el);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
-  line-height: 1.6;
+  letter-spacing: 0.06em;
+  line-height: 1.7;
   white-space: nowrap;
-  background: var(--b-bg, var(--surface-sunken));
-  color: var(--b-fg, var(--text));
+  --m-c: var(--text);
 }
 
-.badge-available { --b-bg: var(--s-available-bg); --b-fg: var(--s-available-fg); }
-.badge-lent { --b-bg: var(--s-lent-bg); --b-fg: var(--s-lent-fg); }
-.badge-overdue { --b-bg: var(--s-overdue-bg); --b-fg: var(--s-overdue-fg); }
-.badge-reserved { --b-bg: var(--s-reserved-bg); --b-fg: var(--s-reserved-fg); }
-.badge-repair { --b-bg: var(--s-repair-bg); --b-fg: var(--s-repair-fg); }
-.badge-retired { --b-bg: var(--s-retired-bg); --b-fg: var(--s-retired-fg); }
+.badge-lent,
+.badge-reserved {
+  --m-c: var(--text-2);
+}
 
-/* 印は CSS で描く（フォントにない字形を使わない） */
-.badge-mark {
+.badge-overdue {
+  border-color: var(--danger);
+  color: var(--danger);
+  --m-c: var(--danger);
+}
+
+.badge-repair,
+.badge-retired {
+  border-style: dashed;
+  color: var(--text-2);
+  --m-c: var(--text-2);
+}
+
+/* 記号は CSS で描く（形で区別する）。利用者画面は .badge-mark、管理画面は ::before */
+.badge-mark,
+.badge:not(:has(> .badge-mark))::before {
+  content: "";
   display: inline-block;
   flex: none;
-  width: 0.7em;
-  height: 0.7em;
+  width: 0.75em;
+  height: 0.75em;
+  border: 1.5px solid currentColor;
   border-radius: 1px;
 }
 
+.badge .badge-mark,
+.badge::before {
+  color: var(--m-c);
+}
+
 /* 貸出可能: 塗り */
-.mark-available {
+.mark-available,
+.badge-available::before {
   background: currentColor;
 }
 
-/* 貸出中・返却超過: 左半分を塗る（違いは文字と色で示す） */
+/* 貸出中・返却超過: 左半分を塗る */
 .mark-lent,
-.mark-overdue {
-  border: 1.5px solid currentColor;
+.mark-overdue,
+.badge-lent::before,
+.badge-overdue::before {
   background: linear-gradient(90deg, currentColor 50%, transparent 50%);
 }
 
 /* 予約あり: 下半分を塗る */
-.mark-reserved {
-  border: 1.5px solid currentColor;
+.mark-reserved,
+.badge-reserved::before {
   background: linear-gradient(180deg, transparent 50%, currentColor 50%);
 }
 
-/* 修理中・廃棄: 白抜き */
-.mark-repair,
-.mark-retired {
-  border: 1.5px solid currentColor;
-}
+/* 修理中・廃棄: 白抜き（判子の枠は破線） */
 
-/* ---------- 機材カード ---------- */
+/* ---------- 機材カード（付箋） ---------- */
 
 .card {
   position: relative;
   padding: var(--sp-4);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-}
-
-.card-overdue {
-  border-color: var(--s-overdue-fg);
+  background: var(--sticky);
+  border-radius: var(--r-sticky);
+  box-shadow: var(--shadow-sticky);
 }
 
 .card-head {
@@ -450,9 +510,9 @@ main {
 }
 
 .card-name {
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
   min-width: 0;
+  font-size: var(--fs-md);
+  line-height: 1.45;
 }
 
 .facts {
@@ -461,21 +521,23 @@ main {
   gap: 0 var(--sp-3);
   margin-top: var(--sp-1);
   font-size: var(--fs-sm);
-}
-
-.facts dt {
   color: var(--text-2);
 }
 
 .facts dd {
   margin: 0;
+  color: var(--text);
 }
 
 .lent-info,
 .next-info {
   margin-top: var(--sp-2);
   font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
+}
+
+.card-overdue .lent-info {
+  color: var(--danger);
+  font-weight: var(--fw-bold);
 }
 
 .note {
@@ -487,19 +549,18 @@ main {
 .card > .btn,
 .card-body > .btn {
   width: 100%;
-  min-height: var(--tap-lg);
   margin-top: var(--sp-3);
 }
 
-/* 機材画像（管理画面：カード上部、利用者画面：左のサムネイル） */
+/* 機材画像（管理画面：カード上部、利用者画面：左の列） */
 .card-image {
   display: block;
   width: 100%;
   height: 160px;
   margin-bottom: var(--sp-3);
   object-fit: cover;
-  border-radius: var(--r-sm);
-  background: var(--surface-sunken);
+  border-radius: 2px;
+  background: var(--muted);
 }
 
 /* 写真なしの枠：ファインダーの四隅だけを線で描く */
@@ -508,10 +569,10 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--r-sm);
-  background: var(--surface-sunken);
+  border-radius: 2px;
+  background: var(--muted);
   color: var(--text-2);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
 }
 
@@ -519,77 +580,72 @@ main {
 .card-photo-none::after,
 .card-photo-none .corner {
   position: absolute;
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border: 0 solid var(--text-2);
 }
 
 .card-photo-none::before {
   content: "";
-  top: 8px;
-  left: 8px;
+  top: 7px;
+  left: 7px;
   border-top-width: 1.5px;
   border-left-width: 1.5px;
 }
 
 .card-photo-none::after {
   content: "";
-  right: 8px;
-  bottom: 8px;
+  right: 7px;
+  bottom: 7px;
   border-right-width: 1.5px;
   border-bottom-width: 1.5px;
 }
 
 .card-photo-none .corner-tr {
-  top: 8px;
-  right: 8px;
+  top: 7px;
+  right: 7px;
   border-top-width: 1.5px;
   border-right-width: 1.5px;
 }
 
 .card-photo-none .corner-bl {
-  left: 8px;
-  bottom: 8px;
+  left: 7px;
+  bottom: 7px;
   border-left-width: 1.5px;
   border-bottom-width: 1.5px;
 }
 
-/* 利用者画面のカード：左に写真（4:3）、右に本文、右上に選択トグル。
-   選べない機材もトグルの場所を空けてそろえる */
+/* 利用者画面のカード：左に写真の列、点線で区切って右に本文、右上に選択の丸 */
 .catalog .card {
   display: grid;
   grid-template-columns: 104px minmax(0, 1fr);
   grid-template-areas: "photo body";
-  column-gap: var(--sp-3);
   align-items: start;
-  padding: var(--sp-3);
+  padding: 0;
 }
 
 .catalog .card .card-image,
 .catalog .card .card-photo-none {
   grid-area: photo;
-  width: 100%;
+  width: auto;
   height: auto;
   aspect-ratio: 4 / 3;
-  margin: 0;
+  margin: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-3);
 }
 
 .catalog .card-body {
   grid-area: body;
+  align-self: stretch;
   min-width: 0;
-  padding-right: calc(var(--tap) + var(--sp-1));
-}
-
-/* 本文の下のボタンは、写真の列も含めた横幅いっぱいに広げない（本文の幅でそろえる） */
-.catalog .card-body > .btn {
-  margin-right: calc((var(--tap) + var(--sp-1)) * -1);
-  width: calc(100% + var(--tap) + var(--sp-1));
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-3);
+  border-left: 1px dotted var(--rule-dotted);
 }
 
 .catalog .card-head {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  padding-right: calc(var(--tap) - var(--sp-2));
 }
 
 /* 貸出中・返却超過：写真を白黒にして薄くする */
@@ -601,12 +657,12 @@ main {
   opacity: 0.55;
 }
 
-/* ---------- 選択トグル（カード右上・44px 四方） ---------- */
+/* ---------- 選択の丸（カード右上・44px 四方） ---------- */
 
 .pick {
   position: absolute;
-  top: var(--sp-2);
-  right: var(--sp-2);
+  top: var(--sp-1);
+  right: var(--sp-1);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -615,20 +671,20 @@ main {
   height: var(--tap);
   padding: 0;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: 50%;
   background: transparent;
-  color: var(--text);
+  color: var(--accent-ink);
   cursor: pointer;
 }
 
-/* 未選択：枠だけの四角。選択中：藍の塗り＋チェック（塗り・形・明度差の 3 つ） */
+/* 未選択：細い丸。選択中：薄い柿の面＋濃い柿の丸と ✓ */
 .pick::before {
   content: "";
   position: absolute;
-  inset: 10px;
+  inset: 7px;
   border: 1.5px solid var(--line-strong);
-  border-radius: var(--r-sm);
-  background: var(--surface);
+  border-radius: 50%;
+  background: var(--sticky);
   transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
@@ -637,16 +693,16 @@ main {
 }
 
 .pick[aria-pressed="true"]::before {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-ink);
 }
 
 .pick-mark {
   position: relative;
-  width: 12px;
-  height: 7px;
-  border-left: 2px solid var(--on-accent);
-  border-bottom: 2px solid var(--on-accent);
+  width: 11px;
+  height: 6px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
   transform: translateY(-1px) rotate(-45deg);
   visibility: hidden;
 }
@@ -655,10 +711,9 @@ main {
   visibility: visible;
 }
 
-/* 選択中のカード：藍の枠（AF 枠のように四隅を太く見せる） */
+/* 選んだカード：付箋の地を薄い柿にする（形は変えない） */
 .card.is-selected {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
 }
 
 /* ---------- 画面下の固定バー（1 点以上選ぶと出る） ---------- */
@@ -669,9 +724,9 @@ main {
   right: 0;
   bottom: 0;
   z-index: 5;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  box-shadow: var(--shadow-overlay);
+  background: var(--paper);
+  border-top: 1.5px dotted var(--rule-dotted);
+  box-shadow: var(--shadow-paper);
 }
 
 .select-bar-inner {
@@ -701,24 +756,24 @@ body.has-selection main {
 }
 
 /* ---------- 自分の貸出中・予約・管理画面の一覧の行 ----------
-   行をカードにせず、1 枚のパネルの中を線で区切る */
+   行をカードにせず、1 枚の紙の中を点線で区切る */
 
 .stack:has(> .row) {
   gap: 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  overflow: hidden;
+  padding: 0 var(--sp-4);
+  background: var(--paper) var(--img-grain) 0 0 / 128px repeat;
+  border-radius: var(--r-sticky);
+  box-shadow: var(--shadow-sheet);
 }
 
 .row {
   display: grid;
   gap: var(--sp-3);
-  padding: var(--sp-4);
+  padding: var(--sp-4) 0;
 }
 
 .row + .row {
-  border-top: 1px solid var(--line);
+  border-top: 1.5px dotted var(--rule-dotted);
 }
 
 .row-text {
@@ -726,8 +781,9 @@ body.has-selection main {
 }
 
 .row-name {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
+  line-height: 1.45;
 }
 
 .row-meta {
@@ -744,8 +800,13 @@ body.has-selection main {
   font-weight: var(--fw-bold);
 }
 
-.row-due .mark-overdue {
-  color: var(--s-overdue-fg);
+.row-due:has(.mark-overdue) {
+  color: var(--danger);
+}
+
+.row-due .badge-mark {
+  width: 0.75em;
+  height: 0.75em;
 }
 
 /* 行の操作は横に 2 つまで並べる（親指の届く大きさ） */
@@ -760,18 +821,17 @@ body.has-selection main {
   width: 100%;
 }
 
-/* ---------- 入力欄 ---------- */
+/* ---------- 入力欄：枠をなくし、下に点線。選んでいる間は実線 ---------- */
 
 .field {
   display: grid;
-  gap: var(--sp-1);
+  gap: 2px;
   min-width: 0;
 }
 
 .field > span {
   font-size: var(--fs-sm);
-  font-weight: var(--fw-bold);
-  color: var(--text);
+  color: var(--text-2);
 }
 
 .field > input,
@@ -779,30 +839,42 @@ body.has-selection main {
 .field > textarea {
   width: 100%;
   min-height: var(--tap);
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
+  padding: var(--sp-1) 0;
+  border: 0;
+  border-bottom: 1.5px dotted var(--rule-dotted);
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
   font: inherit;
+  font-size: var(--fs-input);
+}
+
+.field > select {
+  appearance: none;
+  padding-right: var(--sp-6);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 10px) 50%, calc(100% - 5px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
 }
 
 .field > textarea {
-  min-height: 96px;
+  min-height: 88px;
   resize: vertical;
+  line-height: 1.6;
 }
 
 .field > input[type="file"] {
-  padding: var(--sp-2);
+  padding: var(--sp-2) 0;
   font-size: var(--fs-sm);
 }
 
-.field > input:focus-visible,
-.field > select:focus-visible,
-.field > textarea:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 0;
-  border-color: var(--focus);
+.field > input:focus,
+.field > select:focus,
+.field > textarea:focus {
+  outline: none;
+  border-bottom: 2px solid var(--focus);
 }
 
 .field-hint {
@@ -818,12 +890,11 @@ body.has-selection main {
 
 .quick-dates .btn {
   min-height: var(--tap);
-  padding: 0 var(--sp-4);
-  border-radius: var(--r-pill);
+  padding: 0 var(--sp-3);
   font-size: var(--fs-sm);
 }
 
-/* ---------- 下から出るシート（dialog） ---------- */
+/* ---------- 下から出るシート（dialog）：メモ用紙 ---------- */
 
 .sheet {
   position: fixed;
@@ -837,11 +908,11 @@ body.has-selection main {
   margin: 0 auto;
   padding: 0;
   overflow-y: auto;
-  background: var(--surface);
+  background: var(--paper);
   color: var(--text);
   border: 0;
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
-  box-shadow: var(--shadow-overlay);
+  border-radius: var(--r-paper) var(--r-paper) 0 0;
+  box-shadow: var(--shadow-paper);
 }
 
 .sheet::backdrop {
@@ -851,7 +922,7 @@ body.has-selection main {
 .sheet-body {
   display: grid;
   gap: var(--sp-4);
-  padding: var(--sp-4) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom));
+  padding: var(--sp-5) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom));
 }
 
 .sheet-head {
@@ -862,21 +933,35 @@ body.has-selection main {
 }
 
 .sheet-title {
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-bold);
+  font-size: var(--fs-lg);
+  letter-spacing: 0.06em;
+}
+
+.sheet-head .btn {
+  border-color: transparent;
+  padding: 0 var(--sp-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.sheet-head .btn:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .sheet-label {
   margin-bottom: var(--sp-1);
   font-size: var(--fs-sm);
-  font-weight: var(--fw-bold);
+  color: var(--text-2);
 }
 
 .sheet-error {
-  padding: var(--sp-3);
-  border-radius: var(--r-md);
-  background: var(--s-overdue-bg);
-  color: var(--s-overdue-fg);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-el);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--fs-label);
   font-weight: var(--fw-bold);
 }
 
@@ -885,22 +970,30 @@ body.has-selection main {
   gap: var(--sp-2);
 }
 
+/* 日付の欄は淡い帯に載せる */
+.sheet-field:has(input[type="date"]) {
+  margin: 0 calc(var(--sp-2) * -1);
+  padding: var(--sp-3) var(--sp-3) var(--sp-3);
+  border-radius: var(--r-box);
+  background: var(--strip-date);
+}
+
 .sheet-items {
   list-style: none;
   padding: 0;
   margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border-top: 1.5px dotted var(--rule-dotted);
+  border-bottom: 1.5px dotted var(--rule-dotted);
 }
 
 .sheet-item {
   display: grid;
   gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) 0 var(--sp-2) var(--sp-1);
 }
 
 .sheet-item + .sheet-item {
-  border-top: 1px solid var(--line);
+  border-top: 1px dotted var(--line-strong);
 }
 
 .sheet-item-row {
@@ -908,10 +1001,6 @@ body.has-selection main {
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-}
-
-.sheet-item .row-name {
-  font-size: var(--fs-md);
 }
 
 .remove-btn {
@@ -923,13 +1012,12 @@ body.has-selection main {
   background: transparent;
   color: var(--text-2);
   font-size: 1.25rem;
-  font-weight: var(--fw-regular);
 }
 
 .sheet-item-fail {
   font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
-  color: var(--s-overdue-fg);
+  color: var(--danger);
 }
 
 .sheet-item-actions {
@@ -942,75 +1030,92 @@ body.has-selection main {
 .sheet-notice {
   display: grid;
   gap: var(--sp-1);
-  padding: var(--sp-3);
-  border-radius: var(--r-md);
-  background: var(--s-reserved-bg);
-  color: var(--s-reserved-fg);
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--line-strong);
+  background: var(--muted);
   font-size: var(--fs-sm);
-  font-weight: var(--fw-bold);
 }
 
 .sheet-notice p {
   margin: 0;
 }
 
-/* ---------- トースト（画面上部の帯） ---------- */
+/* ---------- トースト：画面の上に出る白い帯 ---------- */
 
 .toast {
   position: fixed;
-  top: var(--sp-2);
-  left: var(--sp-2);
-  right: var(--sp-2);
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 10;
-  max-width: calc(var(--content-max) - var(--sp-4));
-  margin: 0 auto;
-  padding: var(--sp-3) var(--sp-4);
-  border-radius: var(--r-md);
-  background: var(--toast-bg);
-  color: var(--toast-ink);
-  font-weight: var(--fw-medium);
-  text-align: center;
-  box-shadow: var(--shadow-toast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: calc(var(--sp-3) + env(safe-area-inset-top)) var(--sp-4) var(--sp-3);
+  background: var(--band-bg);
+  color: var(--band-text);
+  border-bottom: 1px solid var(--band-border);
+  font-size: var(--fs-label);
+  text-align: left;
+}
+
+/* 帯の印：四芒星（成功は柿、失敗は赤） */
+.toast::before {
+  content: "";
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--band-mark);
+  -webkit-mask: var(--star) center / contain no-repeat;
+  mask: var(--star) center / contain no-repeat;
 }
 
 .toast-error {
-  box-shadow: inset 0 -4px 0 var(--toast-error-bar), var(--shadow-toast);
+  color: var(--band-danger);
   font-weight: var(--fw-bold);
+}
+
+.toast-error::before {
+  background: var(--band-danger);
+}
+
+:root {
+  --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6.6 3.9 9.6 10.5 10.5-6.6.9-9.6 3.9-10.5 10.5-.9-6.6-3.9-9.6-10.5-10.5C8.1 11.1 11.1 8.1 12 1.5z'/%3E%3C/svg%3E");
 }
 
 /* ---------- 管理画面 ---------- */
 
 .form-title {
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
+  font-size: var(--fs-md);
+  letter-spacing: 0.04em;
 }
 
 .admin-form {
   display: grid;
-  gap: var(--sp-3);
-  padding: var(--sp-4);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-4);
+  background: var(--paper) var(--img-grain) 0 0 / 128px repeat;
+  border-radius: var(--r-sticky);
+  box-shadow: var(--shadow-sheet);
 }
 
 .admin-form > .btn,
 .admin-edit > .btn {
   width: 100%;
-  min-height: var(--tap-lg);
 }
 
 .admin-form ~ .status-text,
 .admin-form ~ .stack {
-  margin-top: var(--sp-4);
+  margin-top: var(--sp-5);
 }
 
 .admin-edit {
   display: grid;
   gap: var(--sp-3);
   margin-top: var(--sp-4);
-  padding-top: var(--sp-4);
-  border-top: 1px solid var(--line);
+  padding-top: var(--sp-3);
+  border-top: 1.5px dotted var(--rule-dotted);
 }
 
 /* 画像の操作（サムネイル・ファイル選択・削除） */
@@ -1034,8 +1139,8 @@ body.has-selection main {
   width: 120px;
   height: 90px;
   object-fit: cover;
-  border-radius: var(--r-sm);
-  background: var(--surface-sunken);
+  border-radius: 2px;
+  background: var(--muted);
 }
 
 /* ---------- 広い画面 ---------- */
@@ -1043,26 +1148,29 @@ body.has-selection main {
 @media (min-width: 640px) {
   #equipment-list {
     grid-template-columns: 1fr 1fr;
+    gap: var(--sp-4);
   }
 
   .catalog .card {
     grid-template-columns: 1fr;
     grid-template-areas: "photo" "body";
-    row-gap: var(--sp-3);
+    grid-template-rows: auto 1fr;
+  }
+
+  .catalog .card .card-image,
+  .catalog .card .card-photo-none {
+    margin: var(--sp-3);
   }
 
   .catalog .card-body {
-    padding-right: 0;
-  }
-
-  .catalog .card-body > .btn {
-    margin-right: 0;
-    width: 100%;
+    border-left: 0;
+    border-top: 1px dotted var(--rule-dotted);
   }
 
   .catalog .card-head {
     padding-right: 0;
   }
+
 }
 
 /* ---------- 動き（出てくるものだけ。ease-out） ---------- */
@@ -1083,8 +1191,7 @@ body.has-selection main {
 
 @keyframes toast-in {
   from {
-    opacity: 0;
-    translate: 0 -12px;
+    translate: 0 -100%;
   }
 }
 
@@ -1102,7 +1209,6 @@ body.has-selection main {
 
 @media (prefers-reduced-motion: reduce) {
   .btn,
-  .chip,
   .pick::before {
     transition: none;
   }
