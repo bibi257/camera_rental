@@ -63,7 +63,56 @@ function optionalText(value: unknown): string | null | typeof INVALID {
   return trimmed === "" ? null : trimmed;
 }
 
+// 種類 → 機材 ID の接頭辞。一覧にない種類は EQ。Map を使い、Object の継承プロパティを引かないようにする。
+const CATEGORY_PREFIX = new Map<string, string>([
+  ["カメラ", "CAM"],
+  ["レンズ", "LEN"],
+  ["三脚", "TRI"],
+  ["カメラバッグ", "BAG"],
+  ["カメラバック", "BAG"],
+  ["フィルター", "FLT"],
+  ["ストロボ", "STR"],
+  ["SDカード", "SD"],
+]);
+const DEFAULT_ID_PREFIX = "EQ";
+// 自動割り当てで主キーが競合したときの試行回数（最初の 1 回を含む）。
+const AUTO_ID_ATTEMPTS = 3;
 
+// 接頭辞で始まる既存 ID の数値部分の最大値（なければ 0）。
+async function maxNumberWithPrefix(db: D1Database, prefix: string): Promise<number> {
+  const { results } = await db
+    .prepare("SELECT id FROM equipment WHERE substr(id, 1, ?) = ?")
+    .bind(prefix.length, prefix)
+    .all<{ id: string }>();
+  let max = 0;
+  for (const row of results) {
+    const digits = /^\d+/.exec(row.id.slice(prefix.length));
+    if (digits) max = Math.max(max, Number(digits[0]));
+  }
+  return max;
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return err instanceof Error && err.message.includes("UNIQUE constraint failed");
+}
+
+// 機材を 1 件作る（condition は available）。作成できなければ null。主キー競合は例外のまま投げる。
+async function insertEquipment(
+  db: D1Database,
+  id: string,
+  name: string,
+  category: string,
+  note: string | null,
+): Promise<EquipmentRow | null> {
+  return db
+    .prepare(
+      `INSERT INTO equipment (id, name, category, condition, note)
+       VALUES (?, ?, ?, ?, ?)
+       RETURNING ${EQUIPMENT_COLUMNS}`,
+    )
+    .bind(id, name, category, "available", note)
+    .first<EquipmentRow>();
+}
 
 // 機材の応答に含める列（保管場所 location は画面と API から外した）。
 const EQUIPMENT_COLUMNS = "id, name, category, condition, note, created_at, updated_at";
@@ -196,12 +245,18 @@ adminRoutes.post("/api/admin/loans/:id/return", requireAdmin, async (c) => {
 });
 
 // 機材を追加する。condition は available で作る。
+// id は任意。未指定・空文字なら種類の接頭辞と連番でサーバーが割り当てる（CAM001 など）。
 adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
   const body = await readObject(c);
   if (!body) return c.json({ error: "リクエストの形式が正しくありません" }, 400);
 
-  const id = typeof body.id === "string" ? body.id : "";
-  if (!ID_PATTERN.test(id)) {
+  // 未指定・null・空白だけの id は自動割り当て。それ以外は従来どおり検証する。
+  const rawId = body.id;
+  const explicitId =
+    rawId === undefined || rawId === null || (typeof rawId === "string" && rawId.trim() === "")
+      ? null
+      : rawId;
+  if (explicitId !== null && (typeof explicitId !== "string" || !ID_PATTERN.test(explicitId))) {
     return c.json(
       { error: "機材 ID は半角英数字と - _ の 1〜32 文字で入力してください" },
       400,
@@ -214,28 +269,44 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
   const note = optionalText(body.note);
   if (note === INVALID) return c.json({ error: "備考は文字列で指定してください" }, 400);
 
-  const existing = await c.env.DB.prepare("SELECT id FROM equipment WHERE id = ?")
-    .bind(id)
-    .first();
-  if (existing) return c.json({ error: "この機材 ID はすでに登録されています" }, 409);
+  if (explicitId !== null) {
+    const id = explicitId as string;
+    const existing = await c.env.DB.prepare("SELECT id FROM equipment WHERE id = ?")
+      .bind(id)
+      .first();
+    if (existing) return c.json({ error: "この機材 ID はすでに登録されています" }, 409);
 
-  try {
-    const row = await c.env.DB.prepare(
-      `INSERT INTO equipment (id, name, category, condition, note)
-       VALUES (?, ?, ?, ?, ?)
-       RETURNING ${EQUIPMENT_COLUMNS}`,
-    )
-      .bind(id, name, category, "available", note)
-      .first<EquipmentRow>();
-    if (!row) return c.json({ error: "サーバーエラーが発生しました" }, 500);
-    return c.json(row, 201);
-  } catch (err) {
-    // 事前チェックの後に同じ ID が登録された競合。
-    if (err instanceof Error && err.message.includes("UNIQUE constraint failed")) {
-      return c.json({ error: "この機材 ID はすでに登録されています" }, 409);
+    try {
+      const row = await insertEquipment(c.env.DB, id, name, category, note);
+      if (!row) return c.json({ error: "サーバーエラーが発生しました" }, 500);
+      return c.json(row, 201);
+    } catch (err) {
+      // 事前チェックの後に同じ ID が登録された競合。
+      if (isUniqueViolation(err)) {
+        return c.json({ error: "この機材 ID はすでに登録されています" }, 409);
+      }
+      throw err;
     }
-    throw err;
   }
+
+  // 自動割り当て: 接頭辞付きの既存 ID の最大番号 + 1 から始め、競合したら番号を進めて再試行する。
+  const prefix = CATEGORY_PREFIX.get(category) ?? DEFAULT_ID_PREFIX;
+  let next = (await maxNumberWithPrefix(c.env.DB, prefix)) + 1;
+  for (let attempt = 0; attempt < AUTO_ID_ATTEMPTS; attempt++) {
+    const id = `${prefix}${String(next).padStart(3, "0")}`;
+    try {
+      const row = await insertEquipment(c.env.DB, id, name, category, note);
+      if (!row) return c.json({ error: "サーバーエラーが発生しました" }, 500);
+      return c.json(row, 201);
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      next += 1;
+    }
+  }
+  return c.json(
+    { error: "機材 ID を自動で割り当てられませんでした。ID を指定してもう一度お試しください" },
+    409,
+  );
 });
 
 // 機材の部分更新。送られた項目だけを変更する（廃棄は condition=retired で表す。削除はしない）。
