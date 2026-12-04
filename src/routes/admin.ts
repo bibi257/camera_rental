@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireAdmin } from "../middleware/auth";
+import { daysBetween, jstToday } from "../lib/dates";
 import {
   IMAGE_MAX_BYTES,
   TOO_LARGE,
@@ -135,18 +136,36 @@ adminRoutes.patch("/api/admin/members/:id", requireAdmin, async (c) => {
   });
 });
 
-// 貸出中の一覧（借りた順）。
+// 貸出中の一覧。返却超過を先頭に、その中と残りは借りた順。備考を含む（管理者だけが見られる）。
 adminRoutes.get("/api/admin/loans", requireAdmin, async (c) => {
+  const today = jstToday();
   const { results } = await c.env.DB.prepare(
     `SELECT l.id AS loan_id, l.equipment_id, e.name AS equipment_name,
-            l.member_id, m.name AS member_name, l.borrowed_at
+            l.member_id, m.name AS member_name, l.borrowed_at, l.due_date, l.note
      FROM loans l
      JOIN equipment e ON e.id = l.equipment_id
      JOIN members m ON m.id = l.member_id
      WHERE l.returned_at IS NULL
-     ORDER BY l.borrowed_at ASC, l.id ASC`,
-  ).all();
-  return c.json(results);
+     ORDER BY (l.due_date IS NOT NULL AND l.due_date < ?) DESC, l.borrowed_at ASC, l.id ASC`,
+  )
+    .bind(today)
+    .all<{
+      loan_id: number;
+      equipment_id: string;
+      equipment_name: string;
+      member_id: number;
+      member_name: string;
+      borrowed_at: string;
+      due_date: string | null;
+      note: string | null;
+    }>();
+
+  return c.json(
+    results.map((row) => {
+      const daysLeft = row.due_date === null ? null : daysBetween(today, row.due_date);
+      return { ...row, days_left: daysLeft, overdue: daysLeft !== null && daysLeft < 0 };
+    }),
+  );
 });
 
 // 管理者による代理返却。returned_by_member_id には操作した管理者を入れる。
