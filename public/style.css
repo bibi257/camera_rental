@@ -1534,6 +1534,11 @@ body.has-selection main {
   display: inline;
 }
 
+/* 追加フォームの開閉（summary にフォームがくっつかないように） */
+.add-details .admin-form {
+  margin-top: var(--sp-3);
+}
+
 /* 画像の操作（サムネイル・ファイル選択・削除） */
 .image-admin {
   display: grid;
