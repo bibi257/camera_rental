@@ -181,6 +181,27 @@
     });
   }
 
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // ボタンに送信中の印を付けて fn（API 呼び出し）を待つ。成功時は完了の印を約0.5秒見せてから結果を返す。
+  // 完了の印は外す（ボタンが残る貸出・返却日のシートで、次に開いたとき押せなくならないように）
+  async function withFeedback(btn, fn) {
+    if (!btn) return fn();
+    btn.classList.add("is-busy");
+    try {
+      var result = await fn();
+      btn.classList.remove("is-busy");
+      btn.classList.add("is-done");
+      await sleep(480);
+      btn.classList.remove("is-done");
+      return result;
+    } catch (err) {
+      btn.classList.remove("is-busy");
+      btn.classList.remove("is-done");
+      throw err;
+    }
+  }
+
   // 未ログイン表示に切り替え。message があれば理由を出す
   function showGuest(message) {
     if (el.loanSheet.open) el.loanSheet.close();
@@ -670,12 +691,14 @@
   }
 
   // 返却・受け取り・予約の取り消しは成功時に一覧と自分の状態を読み直す。失敗時は API の error 文面をそのまま出す
-  function runAction(path, body, successText) {
+  function runAction(path, body, successText, btn) {
     if (state.busy) return;
     state.busy = true;
     setBusy(true);
 
-    api(path, { method: "POST", body: body }).then(function () {
+    withFeedback(btn, function () {
+      return api(path, { method: "POST", body: body });
+    }).then(function () {
       showToast(successText, "ok");
       // 再読み込みが終わるまで busy を保ち、古いボタンからの二重送信を防ぐ。
       return loadAll();
@@ -1014,15 +1037,17 @@
     el.loanSubmit.disabled = true;
     setStatus(el.loanError, "");
 
-    var request = reserve
-      ? api("/api/reservations", {
-          method: "POST",
-          body: { equipment_ids: ids, start_date: start, end_date: due, note: note || null }
-        })
-      : api("/api/loans", {
-          method: "POST",
-          body: { equipment_ids: ids, due_date: due, note: note || null }
-        });
+    var request = withFeedback(el.loanSubmit, function () {
+      return reserve
+        ? api("/api/reservations", {
+            method: "POST",
+            body: { equipment_ids: ids, start_date: start, end_date: due, note: note || null }
+          })
+        : api("/api/loans", {
+            method: "POST",
+            body: { equipment_ids: ids, due_date: due, note: note || null }
+          });
+    });
 
     request.then(function () {
       state.selected = [];
@@ -1096,9 +1121,11 @@
     setStatus(el.dueError, "");
     el.dueSuggest.hidden = true;
 
-    api("/api/loans/" + encodeURIComponent(loanId), {
-      method: "PATCH",
-      body: { due_date: due }
+    withFeedback(el.dueSubmit, function () {
+      return api("/api/loans/" + encodeURIComponent(loanId), {
+        method: "PATCH",
+        body: { due_date: due }
+      });
     }).then(function () {
       el.dueSheet.close();
       showToast("「" + name + "」の返却日を" + formatDueLabel(due) + "にしました。", "ok");
@@ -1151,12 +1178,12 @@
       updateBar();
     } else if (btn.dataset.action === "return") {
       runAction("/api/loans/" + encodeURIComponent(btn.dataset.loanId) + "/return", undefined,
-        "「" + btn.dataset.name + "」を返却しました。");
+        "「" + btn.dataset.name + "」を返却しました。", btn);
     } else if (btn.dataset.action === "due") {
       openDueSheet(btn);
     } else if (btn.dataset.action === "pickup") {
       runAction("/api/reservations/" + encodeURIComponent(btn.dataset.reservationId) + "/pickup", undefined,
-        "「" + btn.dataset.name + "」を借りました（返却 " + formatDueLabel(btn.dataset.due) + "）。");
+        "「" + btn.dataset.name + "」を借りました（返却 " + formatDueLabel(btn.dataset.due) + "）。", btn);
     } else if (btn.dataset.action === "cancel-res") {
       if (!window.confirm(btn.dataset.name + " の予約（" + btn.dataset.period + "）を取り消しますか？")) return;
       runAction("/api/reservations/" + encodeURIComponent(btn.dataset.reservationId) + "/cancel", undefined,
