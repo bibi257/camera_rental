@@ -5,47 +5,48 @@
    ・角は 4px（付箋・紙）・6px（ボタン・チップ・判子）・10px（欄の帯・パネル）・14px（シート）
    ・影は付箋（機材カード）・紙（一覧のパネル）・シート・固定バーだけ。ぼかしは使わない
    ・地の紙の繊維は assets/texture/paper-grain.webp（期日帳で作った自作の素材。外部の素材なし）
+   ・ライトのみ（ダークモードは持たない。OS がダークでもこの配色で表示する）
    ・利用者画面（body.catalog）と管理画面は同じトークン・同じ部品を使う */
 
 /* ---------- トークン ---------- */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* 面と文字 */
-  --bg: light-dark(#f3f0ea, #191511);              /* 和紙の地 */
-  --surface: light-dark(#fdfeff, #201c18);
-  --paper: light-dark(#fffdf9, #201c18);           /* 紙（一覧のパネル・シート・フォーム） */
-  --sticky: light-dark(#fff6e5, #2e2820);          /* 付箋（機材カード） */
-  --muted: light-dark(#eceff2, #292420);           /* 写真の下地・無効のボタン */
-  --text: light-dark(#1b2025, #edebe8);
-  --text-2: light-dark(#53595f, #b4b0ac);          /* 補足 */
-  --line: light-dark(#dbdee2, #37322d);            /* 区切りの線（装飾） */
-  --line-strong: light-dark(#82878c, #827d77);     /* 枠のボタン・判子の枠（3:1 以上） */
-  --rule-dotted: light-dark(#958a80, #6f757b);     /* 点線の罫・入力欄の下線（3:1 以上） */
+  --bg: #f3f0ea;              /* 和紙の地 */
+  --surface: #fdfeff;
+  --paper: #fffdf9;           /* 紙（一覧のパネル・シート・フォーム） */
+  --sticky: #fff6e5;          /* 付箋（機材カード） */
+  --muted: #eceff2;           /* 写真の下地・無効のボタン */
+  --text: #1b2025;
+  --text-2: #53595f;          /* 補足 */
+  --line: #dbdee2;            /* 区切りの線（装飾） */
+  --line-strong: #82878c;     /* 枠のボタン・判子の枠（3:1 以上） */
+  --rule-dotted: #958a80;     /* 点線の罫・入力欄の下線（3:1 以上） */
 
   /* 柿：主ボタンの面だけ／選んだものの面と文字 */
   --accent: #e9a679;
   --accent-hover: #e2955f;
   --on-accent: #291507;
-  --accent-soft: light-dark(#fbede4, #412c1e);
-  --accent-ink: light-dark(#8a5435, #f3c2a3);
+  --accent-soft: #fbede4;
+  --accent-ink: #8a5435;
   --focus: var(--accent-ink);
 
   /* 赤：返却超過・失敗だけ */
-  --danger: light-dark(#a21a1b, #ff958d);
-  --danger-bg: light-dark(#ffedeb, #381e1c);
+  --danger: #a21a1b;
+  --danger-bg: #ffedeb;
 
   /* 日付の帯（シートの中） */
-  --strip-date: light-dark(#fdf3ec, #2a2018);
+  --strip-date: #fdf3ec;
 
-  /* トースト：どちらのテーマでも白い帯 */
-  --band-bg: light-dark(#ffffff, #f4f5f7);
+  /* トースト：画面の上に出る白い帯 */
+  --band-bg: #ffffff;
   --band-text: #1b2025;
   --band-border: #d5d8db;
   --band-mark: #8a5435;
   --band-danger: #a21a1b;
-  --backdrop: light-dark(rgb(20 24 32 / 0.45), rgb(0 0 0 / 0.6));
+  --backdrop: rgb(20 24 32 / 0.45);
 
   --img-grain: url("/assets/texture/paper-grain.webp");
 
@@ -80,12 +81,12 @@
   --content-max: 640px;
 
   /* 影 */
-  --shadow-sticky: 0 1px 1px light-dark(rgb(120 80 50 / 0.07), rgb(0 0 0 / 0.4)),
-    0 9px 12px -8px light-dark(rgb(120 80 50 / 0.32), rgb(0 0 0 / 0.75));
-  --shadow-sheet: 0 1px 2px light-dark(rgb(120 80 50 / 0.06), rgb(255 255 255 / 0.04)),
-    0 7px 14px -9px light-dark(rgb(120 80 50 / 0.24), rgb(0 0 0 / 0.7));
-  --shadow-paper: 0 -1px 3px light-dark(rgb(120 80 50 / 0.05), rgb(255 255 255 / 0.05)),
-    0 -12px 32px -8px light-dark(rgb(120 80 50 / 0.14), rgb(0 0 0 / 0.6));
+  --shadow-sticky: 0 1px 1px rgb(120 80 50 / 0.07),
+    0 9px 12px -8px rgb(120 80 50 / 0.32);
+  --shadow-sheet: 0 1px 2px rgb(120 80 50 / 0.06),
+    0 7px 14px -9px rgb(120 80 50 / 0.24);
+  --shadow-paper: 0 -1px 3px rgb(120 80 50 / 0.05),
+    0 -12px 32px -8px rgb(120 80 50 / 0.14);
 
   /* 動き */
   --dur-fast: 120ms;
