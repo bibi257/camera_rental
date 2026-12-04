@@ -67,10 +67,10 @@ const CATEGORY_PREFIX = new Map<string, string>([
   ["カメラ", "CAM"],
   ["レンズ", "LEN"],
   ["三脚", "TRI"],
-  ["マイク", "MIC"],
-  ["音響", "MIC"],
-  ["照明", "LGT"],
-  ["バッテリー", "BAT"],
+  ["カメラバッグ", "BAG"],
+  ["カメラバック", "BAG"],
+  ["フィルター", "FLT"],
+  ["ストロボ", "STR"],
 ]);
 const DEFAULT_ID_PREFIX = "EQ";
 // 自動割り当てで主キーが競合したときの試行回数（最初の 1 回を含む）。
