@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;600&display=swap">
   <link rel="stylesheet" href="/style.css">
+  <script src="/datepicker.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body class="catalog">
@@ -81,7 +82,7 @@
       <div class="sheet-field">
         <label class="field">
           <span>借りる日（任意）</span>
-          <input id="loan-start" type="date" aria-describedby="loan-start-hint">
+          <input id="loan-start" type="date" aria-describedby="loan-start-hint" data-clearable>
         </label>
         <p id="loan-start-hint" class="field-hint" aria-live="polite"></p>
       </div>
