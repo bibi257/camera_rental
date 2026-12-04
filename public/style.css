@@ -372,6 +372,35 @@ main {
   width: 100%;
 }
 
+/* 送信中・成功（app.js の withFeedback が付け外しする）。ラベルはそのまま、後ろに小さな印を足す */
+.btn.is-busy,
+.btn.is-done {
+  pointer-events: none;
+}
+
+.btn.is-busy::after {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: btn-spin 700ms linear infinite;
+}
+
+.btn.is-done::before {
+  content: "";
+  flex: none;
+  width: 11px;
+  height: 6px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-1px) rotate(-45deg);
+  animation: btn-pop var(--dur-base) var(--ease-out);
+}
+
 /* 無効：薄くせず、沈んだ面と補足の文字色にする */
 .btn:disabled,
 .btn-primary:disabled,
@@ -410,10 +439,18 @@ main {
   font: inherit;
   font-size: var(--fs-sm);
   cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 
 .chip:hover {
   color: var(--text);
+}
+
+.chip:active {
+  transform: scale(0.96);
 }
 
 /* 選んだチップ：形は同じで、薄い柿の面と濃い柿の文字（色と太さ） */
@@ -724,6 +761,7 @@ main {
 .pick[aria-pressed="true"]::before {
   background: var(--accent-soft);
   border-color: var(--accent-ink);
+  animation: pick-pop var(--dur-base) var(--ease-out);
 }
 
 .pick-mark {
@@ -732,12 +770,15 @@ main {
   height: 6px;
   border-left: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
-  transform: translateY(-1px) rotate(-45deg);
-  visibility: hidden;
+  transform: translateY(-1px) rotate(-45deg) scale(0.5);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .pick[aria-pressed="true"] .pick-mark {
-  visibility: visible;
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+  opacity: 1;
 }
 
 /* 選んだカード：付箋の地を薄い柿にする（形は変えない） */
@@ -1603,10 +1644,55 @@ body.has-selection main {
   }
 }
 
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes btn-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-1px) rotate(-45deg) scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-1px) rotate(-45deg) scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-1px) rotate(-45deg) scale(1);
+  }
+}
+
+@keyframes pick-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn,
-  .pick::before {
+  .pick::before,
+  .pick-mark,
+  .chip {
     transition: none;
+  }
+
+  /* 選んだ弾みと成功の印は、動かずに最終形で出す。読み込みのスピナーは残す（処理中の表示に必要） */
+  .pick[aria-pressed="true"]::before,
+  .btn.is-done::before {
+    animation: none;
+  }
+
+  .chip:active {
+    transform: none;
   }
 }
 
