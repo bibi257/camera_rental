@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth";
+import { jstToday } from "../lib/dates";
 import { blobToArrayBuffer } from "../lib/equipment-image";
 import type { AppEnv } from "../types";
 
@@ -15,7 +16,23 @@ type EquipmentRow = {
   loan_id: number | null;
   borrower_name: string | null;
   borrowed_at: string | null;
+  // 未返却の貸出の返却予定日（未設定・貸出なしは NULL）。
+  due_date: string | null;
 };
+
+// 機材の状態（設計書 §3.1 の優先順）。today は JST の暦日（YYYY-MM-DD）。
+// 廃棄 → 返却超過 → 貸出中 → 修理中 → 貸出可能。予約（reserved）は予約 API の PR で足す。
+export function equipmentStatus(
+  condition: EquipmentRow["condition"],
+  lent: boolean,
+  dueDate: string | null,
+  today: string,
+): "retired" | "overdue" | "lent" | "repair" | "available" {
+  if (condition === "retired") return "retired";
+  if (lent) return dueDate !== null && dueDate < today ? "overdue" : "lent";
+  if (condition === "repair") return "repair";
+  return "available";
+}
 
 export const equipmentRoutes = new Hono<AppEnv>();
 
@@ -23,12 +40,13 @@ export const equipmentRoutes = new Hono<AppEnv>();
 equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
   // 空文字の ?category= は「絞り込みなし」と同じ扱い。
   const category = c.req.query("category") || null;
+  const today = jstToday();
 
   // 未返却の貸出は機材ごとに高々 1 件（部分ユニークインデックス）なので、JOIN で行が増えない。
   const { results } = await c.env.DB.prepare(
     `SELECT e.id, e.name, e.category, e.condition, e.note,
             (e.image_data IS NOT NULL) AS has_image,
-            l.id AS loan_id, l.borrowed_at, m.name AS borrower_name
+            l.id AS loan_id, l.borrowed_at, l.due_date, m.name AS borrower_name
      FROM equipment e
      LEFT JOIN loans l ON l.equipment_id = e.id AND l.returned_at IS NULL
      LEFT JOIN members m ON m.id = l.member_id
@@ -39,11 +57,11 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
     .all<EquipmentRow>();
 
   return c.json(
-    results.map(({ loan_id, borrower_name, borrowed_at, has_image, ...item }) => ({
+    results.map(({ loan_id, borrower_name, borrowed_at, due_date, has_image, ...item }) => ({
       ...item,
       has_image: has_image === 1,
-      // 貸出中なら 'lent'、そうでなければ condition の値（available / repair / retired）。
-      status: loan_id !== null ? "lent" : item.condition,
+      status: equipmentStatus(item.condition, loan_id !== null, due_date, today),
+      due_date,
       loan_id,
       borrower_name,
       borrowed_at,
