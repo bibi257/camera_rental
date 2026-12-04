@@ -7,6 +7,7 @@
     available: "貸出可能",
     lent: "貸出中",
     overdue: "返却超過",
+    reserved: "予約あり",
     repair: "修理中",
     retired: "廃棄"
   };
@@ -16,28 +17,32 @@
   var SERVER_ERROR = "サーバーでエラーが発生しました。時間をおいて、もう一度お試しください。";
   var LOAD_ERROR_SUFFIX = "通信状況を確認して、ページを再読み込みしてください。";
 
-  var MAX_ITEMS = 10;      // 一度に借りられる点数（API と同じ）
-  var MAX_DAYS = 30;       // 返却日は今日から 30 日以内
-  var DEFAULT_DAYS = 7;    // 返却日の既定値
-  var NOTE_MAX = 200;      // 備考の字数
+  var MAX_ITEMS = 10;          // 一度に借りられる点数（API と同じ）
+  var MAX_DAYS = 30;           // 返却日は借りる日（今日、予約なら借りる日）から 30 日以内
+  var MAX_RESERVE_AHEAD = 60;  // 予約の借りる日は明日から 60 日先まで
+  var DEFAULT_DAYS = 7;        // 返却日の既定値（借りる日から 7 日後）
+  var NOTE_MAX = 200;          // 備考の字数
   var DAY_MS = 24 * 60 * 60 * 1000;
   var WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+  // 選べる機材の状態。修理中・廃棄は選べない（予約もできない）
+  var SELECTABLE = { available: true, lent: true, overdue: true, reserved: true };
   // 「今日」は Asia/Tokyo の暦日。sv-SE の書式は YYYY-MM-DD になる。
   var JST_DAY = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
   });
 
   var el = {};
-  var loanDueField = null;   // 貸出シートの返却日（bindDueField の戻り値）
-  var dueSheetField = null;  // 返却日変更シートの返却日
+  var dueSheetField = null;  // 返却日変更シートの返却日（bindDueField の戻り値）
   var state = {
     category: "",
     categoriesLoaded: false,
     items: null,       // 直近の機材一覧（読み込み失敗時は null）
     mine: [],          // 自分の貸出中
     mineLoanIds: {},   // 機材カードの「返却する」判定用（loan_id → true）
-    selected: [],      // 選択中の機材 [{ id, name }]。種類を切り替えても保持する
+    reservations: [],  // 自分の有効な予約
+    selected: [],      // 選択中の機材 [{ id, name, status }]。種類を切り替えても保持する
     loanFailures: {},  // 直近の 409 の失敗（機材 ID → failure）
+    loanDueTouched: false, // 貸出シートの返却日を手で変えたら true（以後、借りる日に追随させない）
     opener: null,      // シートを開いたボタン（閉じたら戻す）
     dueLoanId: null,   // 返却日変更シートの対象
     dueName: "",
@@ -96,6 +101,19 @@
     if (isNaN(ms)) return ymd || "";
     var d = new Date(ms);
     return (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "(" + WEEKDAYS[d.getUTCDay()] + ")";
+  }
+
+  // "2026-12-10" → "12/10"（曜日なし。取り消しの確認などに使う）
+  function formatMonthDay(ymd) {
+    var ms = ymdToMs(ymd);
+    if (isNaN(ms)) return ymd || "";
+    var d = new Date(ms);
+    return (d.getUTCMonth() + 1) + "/" + d.getUTCDate();
+  }
+
+  // 期間の表示。1 日だけなら 1 つの日付にまとめる（"12/12(金)〜12/14(日)"）
+  function periodLabel(start, end) {
+    return start === end ? formatDueLabel(start) : formatDueLabel(start) + "〜" + formatDueLabel(end);
   }
 
   // fetch の薄いラッパー。失敗時は status（通信失敗は null）・userMessage（日本語）・data（応答の JSON）を持つ Error を投げる
@@ -170,6 +188,7 @@
     state.items = null;
     state.mine = [];
     state.mineLoanIds = {};
+    state.reservations = [];
     state.category = "";
     state.categoriesLoaded = false;
     state.selected = [];
@@ -182,9 +201,12 @@
     el.list.hidden = true;
     el.mineList.textContent = "";
     el.mineList.hidden = true;
+    el.resList.textContent = "";
+    el.resList.hidden = true;
     el.chips.textContent = "";
     setStatus(el.listStatus, "");
     setStatus(el.mineStatus, "");
+    setStatus(el.resStatus, "");
     updateBar();
 
     el.boot.hidden = true;
@@ -213,6 +235,7 @@
   function loadAll() {
     if (!state.categoriesLoaded) loadCategories();
     loadMine();
+    loadReservations();
     return loadEquipment();
   }
 
@@ -266,6 +289,19 @@
     });
   }
 
+  function loadReservations() {
+    setStatus(el.resStatus, "読み込み中…");
+    return api("/api/reservations/mine").then(function (rows) {
+      state.reservations = Array.isArray(rows) ? rows : [];
+      renderReservations();
+    }, function (e) {
+      if (isAuthError(e)) return showGuest(SESSION_EXPIRED);
+      el.resList.textContent = "";
+      el.resList.hidden = true;
+      setStatus(el.resStatus, "予約を読み込めませんでした。" + LOAD_ERROR_SUFFIX);
+    });
+  }
+
   function renderChips(categories) {
     el.chips.textContent = "";
     [""].concat(categories).forEach(function (value) {
@@ -288,6 +324,10 @@
 
   // ---------- 選択（複数選択） ----------
 
+  function selectable(status) {
+    return SELECTABLE[status] === true;
+  }
+
   function isSelected(id) {
     return state.selected.some(function (s) { return s.id === id; });
   }
@@ -297,19 +337,33 @@
     delete state.loanFailures[id];
   }
 
-  // 一覧の再読み込みで貸出中になった機材は選択から外す（見えている分だけ判定する）
+  function itemById(id) {
+    var items = state.items || [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].id === id) return items[i];
+    }
+    return null;
+  }
+
+  // 一覧の再読み込みで状態が変わった機材を反映する。修理中・廃棄になった機材は選択から外す。
+  // 貸出中・予約ありの機材は選んだままにする（予約の対象になるため）。
   function pruneSelection(items) {
-    var status = {};
-    items.forEach(function (item) { status[item.id] = item.status; });
+    var byId = {};
+    items.forEach(function (item) { byId[item.id] = item; });
     var before = state.selected.length;
     state.selected = state.selected.filter(function (s) {
-      return !Object.prototype.hasOwnProperty.call(status, s.id) || status[s.id] === "available";
+      var item = byId[s.id];
+      return !item || selectable(item.status);
+    });
+    state.selected.forEach(function (s) {
+      var item = byId[s.id];
+      if (item) s.status = item.status;
     });
     if (state.selected.length !== before) {
       updateBar();
-      if (el.loanSheet.open) renderLoanItems();
-      showToast("貸出中になった機材を選択から外しました。", "ok");
+      showToast("選べなくなった機材を選択から外しました。", "ok");
     }
+    if (el.loanSheet.open) refreshLoanSheet();
   }
 
   // 画面下の固定バー（1 点以上選ぶと出る）
@@ -381,6 +435,7 @@
       b.dataset.action = "borrow";
       b.dataset.equipmentId = item.id;
       b.dataset.name = item.name;
+      b.dataset.status = item.status;
       return b;
     }
     if (item.loan_id && state.mineLoanIds[item.loan_id]) {
@@ -398,6 +453,7 @@
     b.dataset.action = "pick";
     b.dataset.equipmentId = item.id;
     b.dataset.name = item.name;
+    b.dataset.status = item.status;
     var mark = make("span", "pick-mark");
     mark.setAttribute("aria-hidden", "true");
     b.appendChild(mark);
@@ -436,12 +492,20 @@
     return who + "が貸出中・" + formatDueLabel(item.due_date) + " 返却予定";
   }
 
+  // 次の予約の一行説明（予約中なら「予約中」、それ以外は「次の予約」）
+  function nextText(item) {
+    var n = item.next_reservation;
+    var who = n.mine ? "あなた" : (n.member_name || "部員") + "さん";
+    var label = item.status === "reserved" ? "予約中 " : "次の予約 ";
+    return label + periodLabel(n.start_date, n.end_date) + "（" + who + "）";
+  }
+
   function buildCard(item) {
     var li = make("li", "card card-" + item.status);
     if (isSelected(item.id)) li.classList.add("is-selected");
 
     li.appendChild(item.has_image ? cardImage(item) : photoNone());
-    if (item.status === "available") li.appendChild(pickButton(item));
+    if (selectable(item.status)) li.appendChild(pickButton(item));
 
     var body = make("div", "card-body");
 
@@ -457,6 +521,9 @@
 
     if (item.status === "lent" || item.status === "overdue") {
       body.appendChild(make("p", "lent-info", lentText(item)));
+    }
+    if (item.next_reservation) {
+      body.appendChild(make("p", "next-info", nextText(item)));
     }
     if (item.note) body.appendChild(make("p", "note", item.note));
 
@@ -537,7 +604,61 @@
     el.mineList.hidden = false;
   }
 
-  // 返却は成功時に一覧と自分の貸出を読み直す。失敗時は API の error 文面をそのまま出す
+  // 自分の予約。受け取りは開始日から有効（それ以前は開始日を案内する）。取り消しは確認つき。
+  // 無効のボタンには data-action を付けない（一括の無効化で再び有効にならないように）。
+  function renderReservations() {
+    el.resList.textContent = "";
+
+    if (!state.reservations.length) {
+      el.resList.hidden = true;
+      setStatus(el.resStatus, "予約はありません。借りる日を未来の日付にすると、ここに表示されます。");
+      return;
+    }
+
+    setStatus(el.resStatus, "");
+    state.reservations.forEach(function (r) {
+      var period = periodLabel(r.start_date, r.end_date);
+      var li = make("li", "row");
+      var text = make("div", "row-text");
+      text.appendChild(make("p", "row-name", r.equipment_name));
+      text.appendChild(make("p", "row-meta", "種類: " + r.category));
+      text.appendChild(make("p", "row-due", period));
+      if (r.note) text.appendChild(make("p", "row-meta", "備考: " + r.note));
+      if (!r.can_pickup) {
+        text.appendChild(make("p", "row-meta", formatDueLabel(r.start_date) + "から受け取れます"));
+      }
+      li.appendChild(text);
+
+      var actions = make("div", "row-actions");
+      var pick = make("button", "btn btn-primary", "受け取る");
+      pick.type = "button";
+      pick.setAttribute("aria-label", r.equipment_name + "を受け取る");
+      pick.disabled = !r.can_pickup;
+      if (r.can_pickup) {
+        pick.dataset.action = "pickup";
+        pick.dataset.reservationId = String(r.reservation_id);
+        pick.dataset.name = r.equipment_name;
+        pick.dataset.due = r.end_date;
+      }
+      actions.appendChild(pick);
+
+      var cancel = make("button", "btn btn-ghost", "取り消す");
+      cancel.type = "button";
+      cancel.setAttribute("aria-label", r.equipment_name + "の予約を取り消す");
+      cancel.dataset.action = "cancel-res";
+      cancel.dataset.reservationId = String(r.reservation_id);
+      cancel.dataset.name = r.equipment_name;
+      cancel.dataset.period = formatMonthDay(r.start_date) +
+        (r.start_date === r.end_date ? "" : "〜" + formatMonthDay(r.end_date));
+      actions.appendChild(cancel);
+
+      li.appendChild(actions);
+      el.resList.appendChild(li);
+    });
+    el.resList.hidden = false;
+  }
+
+  // 返却・受け取り・予約の取り消しは成功時に一覧と自分の状態を読み直す。失敗時は API の error 文面をそのまま出す
   function runAction(path, body, successText) {
     if (state.busy) return;
     state.busy = true;
@@ -558,7 +679,7 @@
 
   // ---------- 返却日（シートの共通部品） ----------
 
-  // 日付の検査。問題があれば理由の文字列、なければ空文字
+  // 日付の検査。問題があれば理由の文字列、なければ空文字（返却日変更シート用）
   function dueProblem(value) {
     if (!value) return "返却日を入れてください。";
     var today = jstToday();
@@ -614,24 +735,166 @@
     if (active === document.body || !canFocus(active)) el.listHeading.focus();
   }
 
-  // ---------- 貸出の詳細シート（今日借りる） ----------
+  // ---------- 貸出・予約の詳細シート ----------
+  // 借りる日が空欄か今日なら即時の貸出。未来の日付を選ぶと予約になる。
+  // 今借りられない機材（貸出中・返却超過・予約あり）だけが選ばれているときは、借りる日が未来の日付必須。
 
   function updateNoteCount() {
     el.loanNoteCount.textContent = "残り " + (NOTE_MAX - el.loanNote.value.length) + " 字";
+  }
+
+  // 選択中の機材がすべて「今は借りられない」か（予約のみ可）
+  function onlyReservable() {
+    return state.selected.length > 0 && state.selected.every(function (s) {
+      return s.status !== "available";
+    });
+  }
+
+  // 借りる日が未来なら予約。空欄・今日は即時貸出。
+  function isReserveMode() {
+    var start = el.loanStart.value;
+    return !!start && start > jstToday();
+  }
+
+  // 返却日の下限（予約なら借りる日、即時なら今日）
+  function loanFrom() {
+    return isReserveMode() ? el.loanStart.value : jstToday();
+  }
+
+  // 借りる日の検査。問題があれば理由の文字列、なければ空文字
+  function loanStartProblem(value) {
+    if (!value) {
+      return onlyReservable() ? "今借りられない機材があるため、借りる日に未来の日付を入れてください。" : "";
+    }
+    var today = jstToday();
+    if (value < today) return "借りる日は今日以降で選んでください。";
+    if (value > addDays(today, MAX_RESERVE_AHEAD)) {
+      return "借りる日は今日から" + MAX_RESERVE_AHEAD + "日以内で選んでください。";
+    }
+    return "";
+  }
+
+  // 返却日の検査（借りる日からの最大 30 日）。問題があれば理由の文字列、なければ空文字
+  function loanDueProblem(value) {
+    if (!value) return "返却日を入れてください。";
+    var reserve = isReserveMode();
+    var from = loanFrom();
+    if (value < from) {
+      return reserve ? "返却日は借りる日以降で選んでください。" : "返却日は今日以降で選んでください。";
+    }
+    if (value > addDays(from, MAX_DAYS)) {
+      return reserve
+        ? "返却日は借りる日から30日以内で選んでください。"
+        : "返却日は今日から30日以内で選んでください。";
+    }
+    return "";
+  }
+
+  // 返却日の案内
+  function loanDueHint(value) {
+    var problem = loanDueProblem(value);
+    if (problem) return problem;
+    var n = dayDiff(loanFrom(), value);
+    var when = n === 0 ? (isReserveMode() ? "借りる日と同じ" : "今日") : n + "日後";
+    return formatDueLabel(value) + "まで（" + when + "）";
+  }
+
+  // 選択中の機材のうち、借りる日より後に予約がある最初の日の前日（返却日の上限）。無ければ null
+  function reservationCeiling(from) {
+    var ceil = null;
+    state.selected.forEach(function (s) {
+      var item = itemById(s.id);
+      var next = item && item.next_reservation;
+      if (!next || next.start_date <= from) return;
+      var last = addDays(next.start_date, -1);
+      if (ceil === null || last < ceil) ceil = last;
+    });
+    return ceil;
+  }
+
+  // 返却日の既定値: 借りる日から 7 日後。ただし後ろの予約の前日を超えない
+  function defaultLoanDue() {
+    var from = loanFrom();
+    var due = addDays(from, DEFAULT_DAYS);
+    var ceil = reservationCeiling(from);
+    if (ceil !== null && due > ceil) due = ceil < from ? from : ceil;
+    return due;
+  }
+
+  // 借りる日の案内（空欄なら即時の説明、未来なら予約の説明）
+  function loanStartHint(value) {
+    var problem = loanStartProblem(value);
+    if (problem) return problem;
+    if (!value) return "空欄のままなら今借ります。未来の日付を選ぶと予約になります。";
+    if (value > jstToday()) return formatDueLabel(value) + "から予約します";
+    return "今日借ります";
+  }
+
+  // 借りる日の下に出す注意（予約のみ・後ろの予約）。文字だけで組み立てる
+  function renderLoanNotice(from, reserve) {
+    var lines = [];
+    if (onlyReservable()) {
+      var names = state.selected.map(function (s) { return s.id; });
+      lines.push(names.join("・") + " は今借りられないため、予約のみできます。借りる日を明日以降にしてください。");
+    }
+    if (!reserve) {
+      state.selected.forEach(function (s) {
+        var item = itemById(s.id);
+        var next = item && item.next_reservation;
+        if (next && next.start_date > from) {
+          lines.push(s.id + " は " + formatDueLabel(next.start_date) + " から予約あり（" +
+            formatDueLabel(addDays(next.start_date, -1)) + " まで借りられます）");
+        }
+      });
+    }
+    el.loanNotice.textContent = "";
+    lines.forEach(function (text) {
+      el.loanNotice.appendChild(make("p", "", text));
+    });
+    el.loanNotice.hidden = lines.length === 0;
+  }
+
+  // シートの表示をすべて今の入力に合わせる（借りる日・返却日・送信ボタン・機材の一覧）
+  function refreshLoanSheet() {
+    var today = jstToday();
+    var reserve = isReserveMode();
+    var from = loanFrom();
+
+    el.loanStart.min = today;
+    el.loanStart.max = addDays(today, MAX_RESERVE_AHEAD);
+    el.loanStartHint.textContent = loanStartHint(el.loanStart.value);
+
+    el.loanDue.min = from;
+    el.loanDue.max = addDays(from, MAX_DAYS);
+    el.loanDueHint.textContent = loanDueHint(el.loanDue.value);
+
+    renderLoanNotice(from, reserve);
+    renderLoanItems();
+
+    var n = state.selected.length;
+    el.loanSubmit.textContent = n + (reserve ? "点を予約する" : "点を借りる");
+    el.loanSubmit.disabled = state.busy || n === 0;
+  }
+
+  // 借りる日を変えたとき、返却日を追随させる（手で変えた後は追随させない）
+  function onLoanStartChanged() {
+    setStatus(el.loanError, "");
+    if (!state.loanDueTouched) el.loanDue.value = defaultLoanDue();
+    refreshLoanSheet();
   }
 
   function openLoanSheet(opener) {
     if (state.busy || !state.selected.length || el.loanSheet.open) return;
     state.opener = opener || null;
     state.loanFailures = {};
-    var today = jstToday();
-    el.loanDue.min = today;
-    el.loanDue.max = addDays(today, MAX_DAYS);
-    loanDueField.set(addDays(today, DEFAULT_DAYS));
+    state.loanDueTouched = false;
+    // 今借りられない機材だけなら借りる日は明日を初期値にする（予約のため）。それ以外は空欄（即時貸出）
+    el.loanStart.value = onlyReservable() ? addDays(jstToday(), 1) : "";
+    el.loanDue.value = defaultLoanDue();
     el.loanNote.value = "";
     updateNoteCount();
     setStatus(el.loanError, "");
-    renderLoanItems();
+    refreshLoanSheet();
     el.loanSheet.showModal();
     el.loanTitle.focus();
   }
@@ -639,13 +902,16 @@
   // 選択中の機材の一覧。失敗があれば行ごとに理由と対処を出す
   function renderLoanItems() {
     el.loanItems.textContent = "";
+    var reserve = isReserveMode();
     state.selected.forEach(function (s) {
       var li = make("li", "sheet-item");
 
       var row = make("div", "sheet-item-row");
       var text = make("div", "");
       text.appendChild(make("p", "row-name", s.name));
-      text.appendChild(make("p", "row-meta", s.id));
+      var meta = s.id;
+      if (s.status && s.status !== "available") meta += "・" + (STATUS_LABEL[s.status] || "");
+      text.appendChild(make("p", "row-meta", meta));
       row.appendChild(text);
       var remove = make("button", "btn btn-ghost remove-btn", "×");
       remove.type = "button";
@@ -657,7 +923,7 @@
 
       var failure = state.loanFailures[s.id];
       if (failure) {
-        li.appendChild(make("p", "sheet-item-fail", "借りられません。" + failure.message));
+        li.appendChild(make("p", "sheet-item-fail", (reserve ? "予約できません。" : "借りられません。") + failure.message));
         var actions = make("div", "sheet-item-actions");
         var drop = make("button", "btn btn-ghost", "この機材を外す");
         drop.type = "button";
@@ -668,18 +934,22 @@
           var suggest = make("button", "btn btn-ghost",
             "返却日を" + formatDueLabel(failure.latest_due_date) + "に変える");
           suggest.type = "button";
-          suggest.dataset.role = "suggest";
+          suggest.dataset.role = "suggest-due";
           suggest.dataset.due = failure.latest_due_date;
           actions.appendChild(suggest);
+        }
+        if (failure.available_from) {
+          var start = make("button", "btn btn-ghost",
+            "借りる日を" + formatDueLabel(failure.available_from) + "にする");
+          start.type = "button";
+          start.dataset.role = "suggest-start";
+          start.dataset.start = failure.available_from;
+          actions.appendChild(start);
         }
         li.appendChild(actions);
       }
       el.loanItems.appendChild(li);
     });
-
-    var n = state.selected.length;
-    el.loanSubmit.textContent = n + "点を借りる";
-    el.loanSubmit.disabled = state.busy || n === 0;
   }
 
   function onLoanItemsClick(e) {
@@ -694,10 +964,15 @@
         el.loanSheet.close();
         return;
       }
-      renderLoanItems();
+      refreshLoanSheet();
       if (wasFocused) el.loanSubmit.focus();
-    } else if (b.dataset.role === "suggest") {
-      loanDueField.set(b.dataset.due);
+    } else if (b.dataset.role === "suggest-due") {
+      state.loanDueTouched = true;
+      el.loanDue.value = b.dataset.due;
+      refreshLoanSheet();
+    } else if (b.dataset.role === "suggest-start") {
+      el.loanStart.value = b.dataset.start;
+      onLoanStartChanged();
     }
   }
 
@@ -705,14 +980,22 @@
     e.preventDefault();
     if (state.busy || !state.selected.length) return;
 
+    var start = el.loanStart.value;
+    var problem = loanStartProblem(start);
+    if (problem) {
+      setStatus(el.loanError, problem);
+      el.loanStart.focus();
+      return;
+    }
     var due = el.loanDue.value;
-    var problem = dueProblem(due);
+    problem = loanDueProblem(due);
     if (problem) {
       setStatus(el.loanError, problem);
       el.loanDue.focus();
       return;
     }
 
+    var reserve = isReserveMode();
     var ids = state.selected.map(function (s) { return s.id; });
     var note = el.loanNote.value.trim();
     state.busy = true;
@@ -720,34 +1003,45 @@
     el.loanSubmit.disabled = true;
     setStatus(el.loanError, "");
 
-    api("/api/loans", {
-      method: "POST",
-      body: { equipment_ids: ids, due_date: due, note: note || null }
-    }).then(function () {
+    var request = reserve
+      ? api("/api/reservations", {
+          method: "POST",
+          body: { equipment_ids: ids, start_date: start, end_date: due, note: note || null }
+        })
+      : api("/api/loans", {
+          method: "POST",
+          body: { equipment_ids: ids, due_date: due, note: note || null }
+        });
+
+    request.then(function () {
       state.selected = [];
       el.loanSheet.close();  // フォーカスは onSheetClosed で戻す
       updateBar();
       syncSelectionUI();
-      showToast(ids.length + "点を借りました（返却 " + formatDueLabel(due) + "）", "ok");
+      showToast(reserve
+        ? ids.length + "点を予約しました（" + periodLabel(start, due) + "）"
+        : ids.length + "点を借りました（返却 " + formatDueLabel(due) + "）", "ok");
       return loadAll().then(focusIfLost);
     }, function (err) {
       if (isAuthError(err)) {
         el.loanSheet.close();
         return showGuest(SESSION_EXPIRED);
       }
-      // 409: 何も貸出されていない。シートは閉じず、失敗した機材の行に理由を出す
+      // 409: 何も貸出・予約されていない。シートは閉じず、失敗した機材の行に理由を出す
       if (err.status === 409 && err.data && Array.isArray(err.data.failures)) {
         err.data.failures.forEach(function (f) {
           state.loanFailures[f.equipment_id] = f;
         });
-        setStatus(el.loanError, "借りられない機材があります。まだ何も借りていません。");
-        renderLoanItems();
+        setStatus(el.loanError, reserve
+          ? "予約できない機材があります。まだ何も予約していません。"
+          : "借りられない機材があります。まだ何も借りていません。");
+        refreshLoanSheet();
         return;
       }
       setStatus(el.loanError, err.userMessage);
     }).then(function () {
       state.busy = false;
-      renderLoanItems();
+      refreshLoanSheet();
     });
   }
 
@@ -818,7 +1112,7 @@
 
   // ---------- 操作の受け口 ----------
 
-  // 借りる・返却・選択・返却日は、ボタンの data-action で振り分ける
+  // 借りる・返却・選択・返却日・予約の受け取りと取り消しは、ボタンの data-action で振り分ける
   function onAppClick(e) {
     var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
     if (!btn || btn.disabled) return;
@@ -827,7 +1121,7 @@
 
     if (btn.dataset.action === "borrow") {
       // 「借りる」は、その 1 点だけを選んだ状態で詳細シートを開く
-      state.selected = [{ id: btn.dataset.equipmentId, name: btn.dataset.name }];
+      state.selected = [{ id: btn.dataset.equipmentId, name: btn.dataset.name, status: btn.dataset.status }];
       state.loanFailures = {};
       syncSelectionUI();
       updateBar();
@@ -840,7 +1134,7 @@
         showToast("一度に選べるのは" + MAX_ITEMS + "点までです。", "error");
         return;
       } else {
-        state.selected.push({ id: id, name: btn.dataset.name });
+        state.selected.push({ id: id, name: btn.dataset.name, status: btn.dataset.status });
       }
       syncSelectionUI();
       updateBar();
@@ -849,6 +1143,13 @@
         "「" + btn.dataset.name + "」を返却しました。");
     } else if (btn.dataset.action === "due") {
       openDueSheet(btn);
+    } else if (btn.dataset.action === "pickup") {
+      runAction("/api/reservations/" + encodeURIComponent(btn.dataset.reservationId) + "/pickup", undefined,
+        "「" + btn.dataset.name + "」を借りました（返却 " + formatDueLabel(btn.dataset.due) + "）。");
+    } else if (btn.dataset.action === "cancel-res") {
+      if (!window.confirm(btn.dataset.name + " の予約（" + btn.dataset.period + "）を取り消しますか？")) return;
+      runAction("/api/reservations/" + encodeURIComponent(btn.dataset.reservationId) + "/cancel", undefined,
+        "「" + btn.dataset.name + "」の予約を取り消しました。");
     }
   }
 
@@ -877,6 +1178,8 @@
     el.list = $("equipment-list");
     el.mineStatus = $("mine-status");
     el.mineList = $("mine-list");
+    el.resStatus = $("res-status");
+    el.resList = $("res-list");
     el.toast = $("toast");
 
     el.selectBar = $("select-bar");
@@ -890,6 +1193,9 @@
     el.loanClose = $("loan-close-btn");
     el.loanError = $("loan-error");
     el.loanItems = $("loan-items");
+    el.loanStart = $("loan-start");
+    el.loanStartHint = $("loan-start-hint");
+    el.loanNotice = $("loan-notice");
     el.loanDue = $("loan-due");
     el.loanDueHint = $("loan-due-hint");
     el.loanQuick = $("loan-quick");
@@ -909,7 +1215,6 @@
     el.dueSuggest = $("due-suggest-btn");
     el.dueSubmit = $("due-submit-btn");
 
-    loanDueField = bindDueField(el.loanDue, el.loanDueHint, el.loanQuick, el.loanError);
     dueSheetField = bindDueField(el.dueInput, el.dueHint, el.dueQuick, el.dueError);
 
     el.logout.addEventListener("click", logout);
@@ -939,6 +1244,20 @@
       if (!state.busy) el.loanSheet.close();
     });
     el.loanForm.addEventListener("submit", submitLoan);
+    el.loanStart.addEventListener("input", onLoanStartChanged);
+    el.loanDue.addEventListener("input", function () {
+      state.loanDueTouched = true;
+      setStatus(el.loanError, "");
+      refreshLoanSheet();
+    });
+    el.loanQuick.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button[data-days]") : null;
+      if (!b) return;
+      state.loanDueTouched = true;
+      setStatus(el.loanError, "");
+      el.loanDue.value = addDays(loanFrom(), Number(b.dataset.days));
+      refreshLoanSheet();
+    });
     el.loanNote.addEventListener("input", updateNoteCount);
     el.loanItems.addEventListener("click", onLoanItemsClick);
 

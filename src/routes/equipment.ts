@@ -18,19 +18,27 @@ type EquipmentRow = {
   borrowed_at: string | null;
   // 未返却の貸出の返却予定日（未設定・貸出なしは NULL）。
   due_date: string | null;
+  // 次の有効な予約（今日より後に終わるものの中で最も早いもの）。無ければ NULL。
+  next_member_id: number | null;
+  next_start_date: string | null;
+  next_end_date: string | null;
+  next_member_name: string | null;
 };
 
 // 機材の状態（設計書 §3.1 の優先順）。today は JST の暦日（YYYY-MM-DD）。
-// 廃棄 → 返却超過 → 貸出中 → 修理中 → 貸出可能。予約（reserved）は予約 API の PR で足す。
+// 廃棄 → 返却超過 → 貸出中 → 修理中 → 予約あり（今日を含む予約）→ 貸出可能。
+// reservedNow は「今日を含む有効な予約がある」こと。
 export function equipmentStatus(
   condition: EquipmentRow["condition"],
   lent: boolean,
   dueDate: string | null,
   today: string,
-): "retired" | "overdue" | "lent" | "repair" | "available" {
+  reservedNow = false,
+): "retired" | "overdue" | "lent" | "repair" | "reserved" | "available" {
   if (condition === "retired") return "retired";
   if (lent) return dueDate !== null && dueDate < today ? "overdue" : "lent";
   if (condition === "repair") return "repair";
+  if (reservedNow) return "reserved";
   return "available";
 }
 
@@ -41,31 +49,68 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
   // 空文字の ?category= は「絞り込みなし」と同じ扱い。
   const category = c.req.query("category") || null;
   const today = jstToday();
+  const me = c.get("member");
 
   // 未返却の貸出は機材ごとに高々 1 件（部分ユニークインデックス）なので、JOIN で行が増えない。
+  // 次の予約は機材ごとに 1 件（今日以降に終わる有効な予約の中で最も早いもの）を相関サブクエリで取る。
   const { results } = await c.env.DB.prepare(
     `SELECT e.id, e.name, e.category, e.condition, e.note,
             (e.image_data IS NOT NULL) AS has_image,
-            l.id AS loan_id, l.borrowed_at, l.due_date, m.name AS borrower_name
+            l.id AS loan_id, l.borrowed_at, l.due_date, m.name AS borrower_name,
+            nr.member_id AS next_member_id, nr.start_date AS next_start_date,
+            nr.end_date AS next_end_date, rm.name AS next_member_name
      FROM equipment e
      LEFT JOIN loans l ON l.equipment_id = e.id AND l.returned_at IS NULL
      LEFT JOIN members m ON m.id = l.member_id
+     LEFT JOIN reservations nr ON nr.id = (
+       SELECT r.id FROM reservations r
+       WHERE r.equipment_id = e.id AND r.status = 'active' AND r.end_date >= ?
+       ORDER BY r.start_date, r.id
+       LIMIT 1
+     )
+     LEFT JOIN members rm ON rm.id = nr.member_id
      WHERE (? IS NULL OR e.category = ?)
      ORDER BY e.id`,
   )
-    .bind(category, category)
+    .bind(today, category, category)
     .all<EquipmentRow>();
 
   return c.json(
-    results.map(({ loan_id, borrower_name, borrowed_at, due_date, has_image, ...item }) => ({
-      ...item,
-      has_image: has_image === 1,
-      status: equipmentStatus(item.condition, loan_id !== null, due_date, today),
-      due_date,
-      loan_id,
-      borrower_name,
-      borrowed_at,
-    })),
+    results.map(
+      ({
+        loan_id,
+        borrower_name,
+        borrowed_at,
+        due_date,
+        has_image,
+        next_member_id,
+        next_start_date,
+        next_end_date,
+        next_member_name,
+        ...item
+      }) => {
+        // 今日を含む予約があるか（有効な予約どうしは重ならないので、最も早い予約が今日を含めば今の予約）。
+        const reservedNow = next_start_date !== null && next_start_date <= today;
+        return {
+          ...item,
+          has_image: has_image === 1,
+          status: equipmentStatus(item.condition, loan_id !== null, due_date, today, reservedNow),
+          due_date,
+          loan_id,
+          borrower_name,
+          borrowed_at,
+          next_reservation:
+            next_start_date === null || next_end_date === null
+              ? null
+              : {
+                  start_date: next_start_date,
+                  end_date: next_end_date,
+                  mine: next_member_id === me.id,
+                  member_name: next_member_name,
+                },
+        };
+      },
+    ),
   );
 });
 

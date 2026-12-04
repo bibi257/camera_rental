@@ -46,6 +46,13 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((b.getTime() - a.getTime()) / DAY_MS);
 }
 
+// 表示用の月日だけ（曜日なし）。"2026-12-10" → "12/10"。
+export function formatMonthDay(date: string): string {
+  const d = parseDate(date);
+  if (d === null) return date;
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+}
+
 // 表示用の日付。"2026-12-10" → "12/10(木)"。
 export function formatDueLabel(date: string): string {
   const d = parseDate(date);
