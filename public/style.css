@@ -73,10 +73,10 @@
   --sp-12: 48px;
 
   /* 形 */
-  --r-sticky: 4px;
-  --r-el: 6px;
-  --r-box: 10px;
-  --r-paper: 14px;
+  --r-sticky: 12px;
+  --r-el: 10px;
+  --r-box: 14px;
+  --r-paper: 20px;
   --tap: 44px;
   --content-max: 640px;
   --photo-w-sm: 96px;   /* 写真の大きさは固定（4:3）。スマホの利用者画面：左の列 */
@@ -587,7 +587,7 @@ main {
   height: var(--photo-h);
   margin-bottom: var(--sp-3);
   object-fit: contain;
-  border-radius: 2px;
+  border-radius: 8px;
   background: var(--surface);
   outline: 1px solid var(--line);
   outline-offset: -1px;
@@ -599,7 +599,7 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 2px;
+  border-radius: 8px;
   background: var(--muted);
   color: var(--text-2);
   font-size: var(--fs-xs);
@@ -1531,7 +1531,7 @@ body.has-selection main {
   width: 120px;
   height: 90px;
   object-fit: contain;
-  border-radius: 2px;
+  border-radius: 8px;
   background: var(--surface);
   outline: 1px solid var(--line);
   outline-offset: -1px;
