@@ -1,0 +1,39 @@
+name: PRマージ通知
+
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  notify:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Muse へメール送信
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          MERGED_BY: ${{ github.event.pull_request.merged_by.login }}
+        run: |
+          SUBJECT_TEXT="[${REPO}] PR #${PR_NUMBER} がマージされました"
+          SUBJECT_B64=$(printf '%s' "$SUBJECT_TEXT" | base64 -w 0)
+          {
+            echo "From: GitHub <${MAIL_USERNAME}>"
+            echo "To: muse-30b2@muse.ai"
+            echo "Subject: =?UTF-8?B?${SUBJECT_B64}?="
+            echo "Content-Type: text/plain; charset=UTF-8"
+            echo ""
+            echo "リポジトリ: ${REPO}"
+            echo "PR #${PR_NUMBER}: ${PR_TITLE}"
+            echo "マージした人: ${MERGED_BY}"
+            echo "URL: ${PR_URL}"
+          } > "$RUNNER_TEMP/mail.txt"
+          curl --fail --url "smtps://smtp.gmail.com:465" \
+            --mail-from "${MAIL_USERNAME}" \
+            --mail-rcpt "muse-30b2@muse.ai" \
+            --user "${MAIL_USERNAME}:${MAIL_PASSWORD}" \
+            --upload-file "$RUNNER_TEMP/mail.txt"
