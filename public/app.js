@@ -353,7 +353,7 @@
     var before = state.selected.length;
     state.selected = state.selected.filter(function (s) {
       var item = byId[s.id];
-      return !item || selectable(item.status);
+      return !item || (selectable(item.status) && !item.restricted);
     });
     state.selected.forEach(function (s) {
       var item = byId[s.id];
@@ -428,7 +428,7 @@
   }
 
   function actionButton(item) {
-    if (item.status === "available") {
+    if (item.status === "available" && !item.restricted) {
       var b = make("button", "btn btn-primary", "借りる");
       b.type = "button";
       b.setAttribute("aria-label", item.name + "を借りる");
@@ -505,13 +505,20 @@
     if (isSelected(item.id)) li.classList.add("is-selected");
 
     li.appendChild(item.has_image ? cardImage(item) : photoNone());
-    if (selectable(item.status)) li.appendChild(pickButton(item));
+    if (selectable(item.status) && !item.restricted) li.appendChild(pickButton(item));
 
     var body = make("div", "card-body");
 
     var head = make("div", "card-head");
     head.appendChild(make("h3", "card-name", item.name));
-    head.appendChild(badge(item.status));
+    // 貸出禁止の機材は「貸出可能」と出さない（破線の判子で「借りられません」）
+    if (item.restricted && item.status === "available") {
+      var stamp = badge("restricted");
+      stamp.lastChild.textContent = "借りられません";
+      head.appendChild(stamp);
+    } else {
+      head.appendChild(badge(item.status));
+    }
     body.appendChild(head);
 
     var facts = make("dl", "facts");
@@ -526,6 +533,10 @@
       body.appendChild(make("p", "next-info", nextText(item)));
     }
     if (item.note) body.appendChild(make("p", "note", item.note));
+    // 管理者がこの部員に貸出禁止を設定した機材。借りる・予約するの操作を出さない
+    if (item.restricted) {
+      body.appendChild(make("p", "restricted-info", "あなたは借りられない設定です（管理者に確認してください）"));
+    }
 
     var action = actionButton(item);
     if (action) body.appendChild(action);

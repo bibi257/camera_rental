@@ -12,6 +12,8 @@ type EquipmentRow = {
   note: string | null;
   // 画像があれば 1、なければ 0（SQLite の真偽値）。画像本体は含めない。
   has_image: number;
+  // ログイン中の部員がこの機材（または種類）を貸出禁止されていれば 1。
+  restricted: number;
   // 未返却の貸出がなければ NULL（LEFT JOIN）。
   loan_id: number | null;
   borrower_name: string | null;
@@ -56,6 +58,8 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT e.id, e.name, e.category, e.condition, e.note,
             (e.image_data IS NOT NULL) AS has_image,
+            EXISTS (SELECT 1 FROM member_bans b
+                    WHERE b.member_id = ? AND (b.equipment_id = e.id OR b.category = e.category)) AS restricted,
             l.id AS loan_id, l.borrowed_at, l.due_date, m.name AS borrower_name,
             nr.member_id AS next_member_id, nr.start_date AS next_start_date,
             nr.end_date AS next_end_date, rm.name AS next_member_name
@@ -72,7 +76,7 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
      WHERE (? IS NULL OR e.category = ?)
      ORDER BY e.id`,
   )
-    .bind(today, category, category)
+    .bind(me.id, today, category, category)
     .all<EquipmentRow>();
 
   return c.json(
@@ -83,6 +87,7 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
         borrowed_at,
         due_date,
         has_image,
+        restricted,
         next_member_id,
         next_start_date,
         next_end_date,
@@ -94,6 +99,7 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
         return {
           ...item,
           has_image: has_image === 1,
+          restricted: restricted === 1,
           status: equipmentStatus(item.condition, loan_id !== null, due_date, today, reservedNow),
           due_date,
           loan_id,

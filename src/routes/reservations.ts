@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth";
+import { BANNED_MESSAGE, isBanned } from "../lib/bans";
 import { addDays, daysBetween, formatDueLabel, isValidDate, jstToday } from "../lib/dates";
 import {
   buildPickupMessage,
@@ -36,14 +37,14 @@ const RESERVATION_COLUMNS =
 
 // 予約の作成でトリガー（T1 機材 / T5 予約同士 / T6 貸出）が出す理由コードと、外部キー違反（存在しない機材）。
 const RESERVATION_REJECTION =
-  /EQUIPMENT_UNAVAILABLE|RESERVATION_OVERLAP|LOAN_CONFLICT|FOREIGN KEY constraint failed/;
+  /EQUIPMENT_UNAVAILABLE|RESERVATION_OVERLAP|LOAN_CONFLICT|MEMBER_BANNED|FOREIGN KEY constraint failed/;
 
 // 受け取りでトリガー（T1 機材 / T2 予約との重なり / T3 受け取りの本人・期間）が出す理由コード。
 const PICKUP_REJECTION = /EQUIPMENT_UNAVAILABLE|RESERVATION_CONFLICT|RESERVATION_INVALID/;
 
 export type ReservationFailure = {
   equipment_id: string;
-  reason: "not_found" | "unavailable" | "reserved" | "lent_until" | "changed";
+  reason: "not_found" | "banned" | "unavailable" | "reserved" | "lent_until" | "changed";
   message: string;
   // lent_until のとき、この日以降の借りる日なら予約できる（返却日が未設定なら null）。
   available_from?: string | null;
@@ -144,13 +145,20 @@ function parseReservationRequest(body: Record<string, unknown>, today: string): 
   };
 }
 
-// バッチが失敗した後に、機材ごとの理由を特定する。判定の順序はトリガーの順（T7 → T5 → T6）。
-async function diagnoseReservation(db: D1Database, input: ReservationInput): Promise<ReservationFailure | null> {
+// バッチが失敗した後に、機材ごとの理由を特定する。判定の順序は 存在 → 禁止（T11）→ T7 → T5 → T6。
+async function diagnoseReservation(
+  db: D1Database,
+  memberId: number,
+  input: ReservationInput,
+): Promise<ReservationFailure | null> {
   const equipment = await db
     .prepare("SELECT condition FROM equipment WHERE id = ?")
     .bind(input.equipmentId)
     .first<{ condition: string }>();
   if (!equipment) return { equipment_id: input.equipmentId, reason: "not_found", message: "機材が見つかりません" };
+  if (await isBanned(db, memberId, input.equipmentId)) {
+    return { equipment_id: input.equipmentId, reason: "banned", message: BANNED_MESSAGE };
+  }
   if (equipment.condition === "retired") {
     return { equipment_id: input.equipmentId, reason: "unavailable", message: "この機材は予約できません" };
   }
@@ -226,7 +234,7 @@ async function insertReservations(
 
   const failures: ReservationFailure[] = [];
   for (const input of inputs) {
-    const failure = await diagnoseReservation(db, input);
+    const failure = await diagnoseReservation(db, memberId, input);
     if (failure) failures.push(failure);
   }
   if (failures.length === 0) {
@@ -429,6 +437,9 @@ reservationRoutes.post("/api/reservations/:id/pickup", requireAuth, async (c) =>
     return c.json(loan, 201);
   } catch (err) {
     if (err instanceof Error) {
+      if (err.message.includes("MEMBER_BANNED")) {
+        return c.json({ error: BANNED_MESSAGE }, 403);
+      }
       if (PICKUP_REJECTION.test(err.message)) {
         return c.json({ error: "今はこの予約を受け取れません。機材や予約の状態を確認してください" }, 409);
       }

@@ -119,70 +119,274 @@ const EQUIPMENT_COLUMNS = "id, name, category, condition, note, created_at, upda
 
 export const adminRoutes = new Hono<AppEnv>();
 
-// 部員一覧（id 順）。is_admin / is_active は真偽値で返す。
+// ---- 部員管理 ----
+// 削除済み（deleted_at あり）の部員は一覧にも操作の対象にも出さない（履歴のために行だけ残す）。
+
+// Discord のユーザー ID（数字 17〜20 桁）。
+const DISCORD_ID_PATTERN = /^\d{17,20}$/;
+
+type MemberRow = {
+  id: number;
+  discord_id: string | null;
+  name: string;
+  is_admin: number;
+  is_active: number;
+  created_at: string;
+  active_loans: number;
+};
+
+type BanRow = {
+  id: number;
+  member_id: number;
+  equipment_id: string | null;
+  equipment_name: string | null;
+  category: string | null;
+};
+
+const MEMBER_SELECT = `SELECT m.id, m.discord_id, m.name, m.is_admin, m.is_active, m.created_at,
+         (SELECT COUNT(*) FROM loans l WHERE l.member_id = m.id AND l.returned_at IS NULL) AS active_loans
+  FROM members m`;
+
+const BAN_SELECT = `SELECT b.id, b.member_id, b.equipment_id, e.name AS equipment_name, b.category
+  FROM member_bans b LEFT JOIN equipment e ON e.id = b.equipment_id`;
+
+function banJson(b: BanRow) {
+  return b.equipment_id !== null
+    ? { id: b.id, type: "equipment", equipment_id: b.equipment_id, equipment_name: b.equipment_name }
+    : { id: b.id, type: "category", category: b.category };
+}
+
+function memberJson(m: MemberRow, bans: BanRow[]) {
+  return {
+    id: m.id,
+    discord_id: m.discord_id,
+    name: m.name,
+    is_admin: m.is_admin === 1,
+    is_active: m.is_active === 1,
+    created_at: m.created_at,
+    active_loans: m.active_loans,
+    // 種類 → 機材の順、それぞれ名前順。
+    bans: bans.map(banJson),
+  };
+}
+
+const BAN_ORDER = "ORDER BY (b.category IS NULL), b.category, e.name, b.equipment_id";
+
+// 削除されていない部員 1 人を禁止の一覧つきで返す。いなければ null。
+async function loadMember(db: D1Database, memberId: number) {
+  const member = await db
+    .prepare(`${MEMBER_SELECT} WHERE m.id = ? AND m.deleted_at IS NULL`)
+    .bind(memberId)
+    .first<MemberRow>();
+  if (!member) return null;
+  const { results } = await db
+    .prepare(`${BAN_SELECT} WHERE b.member_id = ? ${BAN_ORDER}`)
+    .bind(memberId)
+    .all<BanRow>();
+  return memberJson(member, results);
+}
+
+// 部員一覧（id 順、削除済みを除く）。貸出中の件数と貸出禁止の一覧を含む。
 adminRoutes.get("/api/admin/members", requireAdmin, async (c) => {
-  const { results } = await c.env.DB.prepare(
-    `SELECT id, discord_id, name, is_admin, is_active, created_at
-     FROM members ORDER BY id ASC`,
-  ).all<{
-    id: number;
-    discord_id: string | null;
-    name: string;
-    is_admin: number;
-    is_active: number;
-    created_at: string;
-  }>();
+  const [members, bans] = await c.env.DB.batch<MemberRow | BanRow>([
+    c.env.DB.prepare(`${MEMBER_SELECT} WHERE m.deleted_at IS NULL ORDER BY m.id ASC`),
+    c.env.DB.prepare(
+      `${BAN_SELECT} JOIN members m ON m.id = b.member_id WHERE m.deleted_at IS NULL ${BAN_ORDER}`,
+    ),
+  ]);
+  const byMember = new Map<number, BanRow[]>();
+  for (const ban of bans.results as BanRow[]) {
+    const list = byMember.get(ban.member_id) ?? [];
+    list.push(ban);
+    byMember.set(ban.member_id, list);
+  }
   return c.json(
-    results.map((m) => ({
-      id: m.id,
-      discord_id: m.discord_id,
-      name: m.name,
-      is_admin: m.is_admin === 1,
-      is_active: m.is_active === 1,
-      created_at: m.created_at,
-    })),
+    (members.results as MemberRow[]).map((m) => memberJson(m, byMember.get(m.id) ?? [])),
   );
 });
 
-// 部員の有効／無効を切り替える。自分自身は無効化できない（締め出し防止）。
+// 部員を先に登録する（Discord ID と名前）。本人が Discord でログインすると、この行に紐づく。
+// ログインには今までどおり部員ロールが必要。名前はログインのたびに Discord の表示名で上書きされる。
+// 削除済みの部員と同じ Discord ID なら、その部員を元に戻す（履歴をつなげるため）。
+adminRoutes.post("/api/admin/members", requireAdmin, async (c) => {
+  const body = await readObject(c);
+  if (!body) return c.json({ error: "リクエストの形式が正しくありません" }, 400);
+
+  const discordId = typeof body.discord_id === "string" ? body.discord_id.trim() : "";
+  if (!DISCORD_ID_PATTERN.test(discordId)) {
+    return c.json({ error: "Discord ID は数字 17〜20 桁で入力してください" }, 400);
+  }
+  const name = requiredText(body.name);
+  if (name === null) return c.json({ error: "名前を入力してください" }, 400);
+
+  const existing = await c.env.DB.prepare("SELECT id, name, deleted_at FROM members WHERE discord_id = ?")
+    .bind(discordId)
+    .first<{ id: number; name: string; deleted_at: string | null }>();
+  if (existing && existing.deleted_at === null) {
+    return c.json({ error: `この Discord ID は ${existing.name} さんとして登録済みです` }, 409);
+  }
+
+  if (existing) {
+    await c.env.DB.prepare(
+      `UPDATE members SET name = ?, is_active = 1, deleted_at = NULL, updated_at = datetime('now')
+       WHERE id = ?`,
+    )
+      .bind(name, existing.id)
+      .run();
+    const restored = await loadMember(c.env.DB, existing.id);
+    return c.json({ ...restored, restored: true }, 200);
+  }
+
+  try {
+    const inserted = await c.env.DB.prepare(
+      "INSERT INTO members (discord_id, name) VALUES (?, ?) RETURNING id",
+    )
+      .bind(discordId, name)
+      .first<{ id: number }>();
+    if (!inserted) return c.json({ error: "サーバーエラーが発生しました" }, 500);
+    return c.json(await loadMember(c.env.DB, inserted.id), 201);
+  } catch (err) {
+    // 確認の後に同じ ID でログイン・登録された競合。
+    if (isUniqueViolation(err)) return c.json({ error: "この Discord ID はすでに登録されています" }, 409);
+    throw err;
+  }
+});
+
+// 部員の部分更新: 名前（name）と、一時停止／再開（is_active）。
+// 自分自身は一時停止できない（締め出し防止）。
 adminRoutes.patch("/api/admin/members/:id", requireAdmin, async (c) => {
   const me = c.get("member");
   const memberId = parseId(c.req.param("id"));
   if (memberId === null) return c.json({ error: "部員が見つかりません" }, 404);
 
   const body = await readObject(c);
-  const isActive = body?.is_active;
-  if (typeof isActive !== "boolean") {
-    return c.json({ error: "is_active は真偽値で指定してください" }, 400);
-  }
-  if (memberId === me.id && !isActive) {
-    return c.json({ error: "自分自身は無効化できません" }, 400);
-  }
+  if (!body) return c.json({ error: "リクエストの形式が正しくありません" }, 400);
 
+  const sets: string[] = [];
+  const values: (string | number)[] = [];
+  if ("name" in body) {
+    const name = requiredText(body.name);
+    if (name === null) return c.json({ error: "名前は空にできません" }, 400);
+    sets.push("name = ?");
+    values.push(name);
+  }
+  if ("is_active" in body) {
+    if (typeof body.is_active !== "boolean") {
+      return c.json({ error: "is_active は真偽値で指定してください" }, 400);
+    }
+    if (memberId === me.id && !body.is_active) {
+      return c.json({ error: "自分自身は一時停止できません" }, 400);
+    }
+    sets.push("is_active = ?");
+    values.push(body.is_active ? 1 : 0);
+  }
+  if (sets.length === 0) return c.json({ error: "変更する項目を指定してください" }, 400);
 
+  sets.push("updated_at = datetime('now')");
   const updated = await c.env.DB.prepare(
-    `UPDATE members SET is_active = ?, updated_at = datetime('now') WHERE id = ?
-     RETURNING id, discord_id, name, is_admin, is_active, created_at`,
+    `UPDATE members SET ${sets.join(", ")} WHERE id = ? AND deleted_at IS NULL RETURNING id`,
   )
-    .bind(isActive ? 1 : 0, memberId)
-    .first<{
-      id: number;
-      discord_id: string | null;
-      name: string;
-      is_admin: number;
-      is_active: number;
-      created_at: string;
-    }>();
+    .bind(...values, memberId)
+    .first<{ id: number }>();
   if (!updated) return c.json({ error: "部員が見つかりません" }, 404);
 
-  return c.json({
-    id: updated.id,
-    discord_id: updated.discord_id,
-    name: updated.name,
-    is_admin: updated.is_admin === 1,
-    is_active: updated.is_active === 1,
-    created_at: updated.created_at,
-  });
+  return c.json(await loadMember(c.env.DB, memberId));
+});
+
+// 部員の削除（論理削除）。一覧から消え、ログインもできなくなる。貸出・予約の履歴は残す。
+// 貸出中の機材がある部員は削除できない（先に返却する）。有効な予約は取り消す。
+adminRoutes.delete("/api/admin/members/:id", requireAdmin, async (c) => {
+  const me = c.get("member");
+  const memberId = parseId(c.req.param("id"));
+  if (memberId === null) return c.json({ error: "部員が見つかりません" }, 404);
+  if (memberId === me.id) return c.json({ error: "自分自身は削除できません" }, 400);
+
+  const member = await loadMember(c.env.DB, memberId);
+  if (!member) return c.json({ error: "部員が見つかりません" }, 404);
+  if (member.active_loans > 0) {
+    return c.json({ error: "貸出中の機材があるため削除できません。先に返却してください" }, 409);
+  }
+
+  // 予約の取り消しと削除を 1 トランザクションで行う。貸出が同時に作られていたら削除しない。
+  const [cancelled, deleted] = await c.env.DB.batch<{ id: number }>([
+    c.env.DB.prepare(
+      `UPDATE reservations
+       SET status = 'cancelled', cancelled_at = datetime('now'), cancelled_by_member_id = ?
+       WHERE member_id = ? AND status = 'active'
+         AND NOT EXISTS (SELECT 1 FROM loans WHERE member_id = ? AND returned_at IS NULL)
+       RETURNING id`,
+    ).bind(me.id, memberId, memberId),
+    c.env.DB.prepare(
+      `UPDATE members SET deleted_at = datetime('now'), updated_at = datetime('now')
+       WHERE id = ? AND deleted_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM loans WHERE member_id = ? AND returned_at IS NULL)
+       RETURNING id`,
+    ).bind(memberId, memberId),
+  ]);
+  if (deleted.results.length === 0) {
+    return c.json({ error: "貸出中の機材があるため削除できません。先に返却してください" }, 409);
+  }
+  return c.json({ ok: true, cancelled_reservations: cancelled.results.length });
+});
+
+// 貸出禁止を追加する。{ equipment_id } で機材 1 点、{ category } で種類ごと。
+adminRoutes.post("/api/admin/members/:id/bans", requireAdmin, async (c) => {
+  const memberId = parseId(c.req.param("id"));
+  if (memberId === null) return c.json({ error: "部員が見つかりません" }, 404);
+  const body = await readObject(c);
+  if (!body) return c.json({ error: "リクエストの形式が正しくありません" }, 400);
+
+  const member = await c.env.DB.prepare("SELECT id FROM members WHERE id = ? AND deleted_at IS NULL")
+    .bind(memberId)
+    .first();
+  if (!member) return c.json({ error: "部員が見つかりません" }, 404);
+
+  const equipmentId = requiredText(body.equipment_id);
+  const category = requiredText(body.category);
+  if ((equipmentId === null) === (category === null)) {
+    return c.json({ error: "禁止する機材か種類を 1 つ選んでください" }, 400);
+  }
+
+  if (equipmentId !== null) {
+    const exists = await c.env.DB.prepare("SELECT id FROM equipment WHERE id = ?").bind(equipmentId).first();
+    if (!exists) return c.json({ error: "機材が見つかりません" }, 404);
+  } else {
+    const exists = await c.env.DB.prepare("SELECT 1 FROM equipment WHERE category = ? LIMIT 1")
+      .bind(category)
+      .first();
+    if (!exists) return c.json({ error: "その種類の機材がありません" }, 404);
+  }
+
+  try {
+    const row = await c.env.DB.prepare(
+      "INSERT INTO member_bans (member_id, equipment_id, category) VALUES (?, ?, ?) RETURNING id",
+    )
+      .bind(memberId, equipmentId, category)
+      .first<{ id: number }>();
+    if (!row) return c.json({ error: "サーバーエラーが発生しました" }, 500);
+  } catch (err) {
+    if (isUniqueViolation(err)) return c.json({ error: "すでに禁止しています" }, 409);
+    throw err;
+  }
+  return c.json(await loadMember(c.env.DB, memberId), 201);
+});
+
+// 貸出禁止を解除する。
+adminRoutes.delete("/api/admin/members/:id/bans/:banId", requireAdmin, async (c) => {
+  const memberId = parseId(c.req.param("id"));
+  const banId = parseId(c.req.param("banId"));
+  if (memberId === null || banId === null) return c.json({ error: "禁止の設定が見つかりません" }, 404);
+
+  const removed = await c.env.DB.prepare(
+    "DELETE FROM member_bans WHERE id = ? AND member_id = ? RETURNING id",
+  )
+    .bind(banId, memberId)
+    .first();
+  if (!removed) return c.json({ error: "禁止の設定が見つかりません" }, 404);
+
+  const member = await loadMember(c.env.DB, memberId);
+  if (!member) return c.json({ error: "部員が見つかりません" }, 404);
+  return c.json(member);
 });
 
 // 貸出中の一覧。返却超過を先頭に、その中と残りは借りた順。備考を含む（管理者だけが見られる）。

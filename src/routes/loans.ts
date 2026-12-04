@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth";
 import { addDays, daysBetween, formatDueLabel, isValidDate, jstToday } from "../lib/dates";
+import { BANNED_MESSAGE, isBanned } from "../lib/bans";
 import { buildBorrowMessage, buildReturnMessage, notifyDiscord } from "../lib/webhook";
 import type { AppEnv, Env, Member } from "../types";
 
@@ -24,10 +25,10 @@ const MAX_BORROW_ITEMS = 10;
 const MAX_DUE_DAYS_AHEAD = 30;
 const MAX_NOTE_LENGTH = 200;
 
-// トリガー（T1〜T4）と一意制約の違反は、この理由コードを含むエラーメッセージで届く。
+// トリガー（T1〜T4・T10）と一意制約の違反は、この理由コードを含むエラーメッセージで届く。
 // 外部キー違反は存在しない機材 ID を送ったときに起きる。
 const LOAN_REJECTION =
-  /EQUIPMENT_UNAVAILABLE|RESERVATION_CONFLICT|RESERVATION_INVALID|UNIQUE constraint failed|FOREIGN KEY constraint failed/;
+  /EQUIPMENT_UNAVAILABLE|RESERVATION_CONFLICT|RESERVATION_INVALID|MEMBER_BANNED|UNIQUE constraint failed|FOREIGN KEY constraint failed/;
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -79,7 +80,7 @@ function parseDueDate(value: unknown, today: string): Parsed<string> {
 
 export type LoanFailure = {
   equipment_id: string;
-  reason: "not_found" | "unavailable" | "lent" | "reserved" | "changed";
+  reason: "not_found" | "banned" | "unavailable" | "lent" | "reserved" | "changed";
   message: string;
   // reason が reserved のときだけ付く。この日までなら借りられる（無ければ null）。
   latest_due_date?: string | null;
@@ -117,9 +118,10 @@ function reservedDetail(start: string, today: string): { message: string; latest
 }
 
 // バッチが失敗した後に、機材ごとの理由を特定する（設計書 §4.1 の failures）。
-// 判定の順序はトリガーの順（存在 → 貸出可能か → 貸出中か → 予約との重なり）。
+// 判定の順序は 存在 → 禁止 → 貸出可能か → 貸出中か → 予約との重なり。
 async function diagnoseLoan(
   db: D1Database,
+  memberId: number,
   equipmentId: string,
   dueDate: string | null,
   today: string,
@@ -134,6 +136,9 @@ async function diagnoseLoan(
     .first<{ condition: string; active_loans: number }>();
 
   if (!equipment) return { equipment_id: equipmentId, reason: "not_found", message: "機材が見つかりません" };
+  if (await isBanned(db, memberId, equipmentId)) {
+    return { equipment_id: equipmentId, reason: "banned", message: BANNED_MESSAGE };
+  }
   if (equipment.condition === "retired") {
     return { equipment_id: equipmentId, reason: "unavailable", message: "この機材は貸出できません" };
   }
@@ -181,7 +186,7 @@ async function insertLoans(
   // 失敗の理由を機材ごとに特定する。何も残っていないことは batch の全件ロールバックで保証される。
   const failures: LoanFailure[] = [];
   for (const input of inputs) {
-    const failure = await diagnoseLoan(db, input.equipmentId, input.dueDate, today);
+    const failure = await diagnoseLoan(db, memberId, input.equipmentId, input.dueDate, today);
     if (failure) failures.push(failure);
   }
   if (failures.length === 0) {
@@ -254,6 +259,7 @@ loanRoutes.post("/api/loans", requireAuth, async (c) => {
   if (!result.ok) {
     const failure = result.failures[0];
     if (failure.reason === "not_found") return c.json({ error: failure.message }, 404);
+    if (failure.reason === "banned") return c.json({ error: failure.message }, 403);
     return c.json({ error: failure.message }, 409);
   }
   sendInBackground(c, notifyBorrowed(c.env, me, [result.loans[0].id]));

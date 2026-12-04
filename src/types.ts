@@ -25,6 +25,8 @@ export type Member = {
   name: string;
   is_admin: number;
   is_active: number;
+  // 削除（論理削除）した日時。NULL なら削除されていない。
+  deleted_at: string | null;
   created_at: string;
   updated_at: string;
 };
