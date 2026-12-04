@@ -4,6 +4,7 @@ import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
 import { equipmentRoutes } from "./routes/equipment";
 import { loanRoutes } from "./routes/loans";
+import { reservationRoutes } from "./routes/reservations";
 import type { AppEnv } from "./types";
 
 const app = new Hono<AppEnv>();
@@ -21,6 +22,7 @@ app.get("/api/health", (c) => c.json({ ok: true }));
 app.route("/", authRoutes);
 app.route("/", equipmentRoutes);
 app.route("/", loanRoutes);
+app.route("/", reservationRoutes);
 app.route("/", adminRoutes);
 
 // 未定義の API パスは JSON の 404 を返す

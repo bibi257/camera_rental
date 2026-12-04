@@ -1,4 +1,4 @@
-import { formatDueLabel } from "./dates";
+import { formatDueLabel, formatMonthDay } from "./dates";
 import type { Env } from "../types";
 
 // Discord Webhook への通知。失敗しても呼び出し元（貸出・返却）を失敗させない。
@@ -51,6 +51,63 @@ export function buildBorrowMessage(
     return `・${displayEquipment(item)}${due}`;
   });
   return [header, ...lines].join("\n");
+}
+
+export type ReservedItem = { id: string; name: string; start_date: string; end_date: string };
+
+// 期間の表示（曜日つき）。1 日だけなら 1 つの日付にまとめる。
+function periodLabel(start: string, end: string): string {
+  return start === end ? formatDueLabel(start) : `${formatDueLabel(start)}〜${formatDueLabel(end)}`;
+}
+
+// 純粋関数。予約の通知文。備考は載せない。
+// 1 点: 「🗓️ @A が CAM01（α7 III）を予約しました（12/12(金)〜12/14(日)）」
+// 複数: 1 通にまとめ、期間が全部同じなら見出しに、違うなら行ごとに期間を付ける。
+export function buildReservationMessage(
+  member: { name: string; discord_id: string | null },
+  items: ReservedItem[],
+): string {
+  const who = displayMember(member);
+
+  if (items.length === 1) {
+    const [item] = items;
+    return `🗓️ ${who} が ${displayEquipment(item)}を予約しました（${periodLabel(item.start_date, item.end_date)}）`;
+  }
+
+  const [first] = items;
+  const shared = items.every((item) => item.start_date === first.start_date && item.end_date === first.end_date);
+  const header = `🗓️ ${who} が ${items.length} 点を予約しました${
+    shared ? `（${periodLabel(first.start_date, first.end_date)}）` : ""
+  }`;
+  const lines = items.map((item) => {
+    const period = shared ? "" : `（${periodLabel(item.start_date, item.end_date)}）`;
+    return `・${displayEquipment(item)}${period}`;
+  });
+  return [header, ...lines].join("\n");
+}
+
+// 純粋関数。予約から受け取った貸出の通知文（貸出と同じく返却予定日を付ける）。
+export function buildPickupMessage(
+  member: { name: string; discord_id: string | null },
+  item: BorrowedItem,
+): string {
+  const due = item.due_date ? `（返却予定 ${formatDueLabel(item.due_date)}）` : "";
+  return `📷 ${displayMember(member)} が予約していた ${displayEquipment(item)}を借りました${due}`;
+}
+
+// 純粋関数。予約の取り消しの通知文。取り消したのが予約者本人でないときは管理者を付ける。
+export function buildReservationCancelMessage(
+  owner: { name: string; discord_id: string | null },
+  item: { id: string; name: string },
+  period: { start_date: string; end_date: string },
+  admin: { name: string; discord_id: string | null } | null,
+): string {
+  const range =
+    period.start_date === period.end_date
+      ? formatMonthDay(period.start_date)
+      : `${formatMonthDay(period.start_date)}〜${formatMonthDay(period.end_date)}`;
+  const base = `🗓️ ${displayMember(owner)} の ${displayEquipment(item)}の予約（${range}）を取り消しました`;
+  return admin ? `${base}（管理者 ${displayMember(admin)}）` : base;
 }
 
 // 純粋関数。返却の通知文を組み立てる（主語は借りていた人）。

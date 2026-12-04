@@ -793,14 +793,16 @@ body.catalog .card-body > .btn {
   margin-top: 14px;
 }
 
-/* 自分の貸出中：罫線と余白でカタログの体裁に揃える */
-body.catalog #mine-list {
+/* 自分の貸出中・予約：罫線と余白でカタログの体裁に揃える */
+body.catalog #mine-list,
+body.catalog #res-list {
   gap: 0;
   border-top: 1px solid var(--line);
 }
 
 @media (min-width: 640px) {
-  body.catalog #mine-list {
+  body.catalog #mine-list,
+  body.catalog #res-list {
     grid-template-columns: 1fr;
   }
 }
@@ -1116,4 +1118,31 @@ body.catalog .row-actions {
 body.catalog .row-actions .btn {
   width: 100%;
   min-height: 52px;
+}
+
+/* ---------- 利用者画面：予約 ---------- */
+
+/* 予約あり: 下半分だけ塗った四角（貸出中の左半分と向きで区別する） */
+body.catalog .mark-reserved {
+  border: 1.5px solid currentColor;
+  background: linear-gradient(180deg, transparent 50%, currentColor 50%);
+}
+
+/* 次の予約・予約中の一行説明 */
+body.catalog .next-info {
+  margin-top: 6px;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+/* 借りる日の下の注意（予約のみ・後ろの予約）。文字は太めで本文より目立たせる */
+body.catalog .sheet-notice {
+  display: grid;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+body.catalog .sheet-notice p {
+  margin: 0;
 }

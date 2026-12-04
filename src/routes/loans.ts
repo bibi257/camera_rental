@@ -16,7 +16,7 @@ type LoanRow = {
 
 // 返却予定日と備考を含む貸出の行（貸出 API・PATCH・一覧の応答に使う）。
 type LoanFullRow = LoanRow & { due_date: string | null; note: string | null };
-const LOAN_COLUMNS =
+export const LOAN_COLUMNS =
   "id, equipment_id, member_id, borrowed_at, returned_at, returned_by_member_id, due_date, note";
 
 // 一度に借りられる点数、返却日の上限（今日から何日先まで）、備考の最大字数。
@@ -46,14 +46,14 @@ export function sendInBackground(c: Context<AppEnv>, job: Promise<void>): void {
   }
 }
 
-function asObject(value: unknown): Record<string, unknown> | null {
+export function asObject(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
 }
 
 // 備考: 未指定・null・空白だけは NULL。文字列なら前後の空白を除いて 200 字以内。
-function parseNote(value: unknown): Parsed<string | null> {
+export function parseNote(value: unknown): Parsed<string | null> {
   if (value === undefined || value === null) return { ok: true, value: null };
   if (typeof value !== "string") return { ok: false, error: "備考は文字列で指定してください" };
   const trimmed = value.trim();

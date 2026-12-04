@@ -36,6 +36,12 @@
         <ul id="mine-list" class="stack" hidden></ul>
       </section>
 
+      <section class="block" aria-labelledby="res-heading">
+        <h2 id="res-heading" class="block-title">予約</h2>
+        <p id="res-status" class="status-text" hidden></p>
+        <ul id="res-list" class="stack" hidden></ul>
+      </section>
+
       <section class="block" aria-labelledby="list-heading">
         <h2 id="list-heading" class="block-title" tabindex="-1">機材一覧</h2>
         <div id="chips" class="chips" role="group" aria-label="種類で絞り込み"></div>
@@ -67,6 +73,16 @@
         <p class="sheet-label">借りる機材</p>
         <ul id="loan-items" class="sheet-items"></ul>
       </div>
+
+      <div class="sheet-field">
+        <label class="field">
+          <span>借りる日（任意）</span>
+          <input id="loan-start" type="date" aria-describedby="loan-start-hint">
+        </label>
+        <p id="loan-start-hint" class="field-hint" aria-live="polite"></p>
+      </div>
+
+      <div id="loan-notice" class="sheet-notice" role="status" hidden></div>
 
       <div class="sheet-field">
         <label class="field">

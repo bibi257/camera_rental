@@ -7,6 +7,7 @@
   var STATUS_LABEL = {
     available: "貸出可能",
     lent: "貸出中",
+    reserved: "予約あり",
     repair: "修理中",
     retired: "廃棄"
   };
