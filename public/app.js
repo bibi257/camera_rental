@@ -217,6 +217,25 @@
     el.guest.hidden = false;
     el.guestMessage.textContent = message || "";
     el.guestMessage.hidden = !message;
+    refreshDevLogin();
+  }
+
+  // プレビュー用の仮ログイン。サーバーが有効と答えたとき（200）だけボタンを出す。404・通信失敗は何もしない
+  function refreshDevLogin() {
+    var box = $("dev-login-box");
+    if (!box) return;
+    box.hidden = true;
+    fetch("/auth/dev-login", { credentials: "same-origin" }).then(function (res) {
+      if (res.ok) box.hidden = false;
+    }, function () {});
+  }
+
+  function devLogin(role) {
+    api("/auth/dev-login", { method: "POST", body: { role: role } }).then(function () {
+      location.reload();
+    }, function (e) {
+      showToast(e.userMessage || "仮ログインできませんでした。", "error");
+    });
   }
 
   // ログイン後の表示に切り替えてデータを読み込む
@@ -1184,6 +1203,8 @@
     el.adminLink = $("admin-link");
     el.logout = $("logout-btn");
     el.chips = $("chips");
+    $("dev-login-admin").addEventListener("click", function () { devLogin("admin"); });
+    $("dev-login-member").addEventListener("click", function () { devLogin("member"); });
     el.listHeading = $("list-heading");
     el.listStatus = $("list-status");
     el.list = $("equipment-list");

@@ -147,12 +147,81 @@ authRoutes.get("/auth/callback", async (c) => {
   }
 });
 
-// ローカル専用のログイン。ENABLE_DEV_LOGIN が "1" のときだけ有効（それ以外は 404）。
-// 本番では ENABLE_DEV_LOGIN を設定しないこと。
-authRoutes.post("/auth/dev-login", async (c) => {
-  if (c.env.ENABLE_DEV_LOGIN !== "1") return c.json({ error: "Not Found" }, 404);
+// 仮ログイン（ローカル・プレビュー専用）が有効か。
+// ENABLE_DEV_LOGIN が "1" のとき、またはプレビュー用ホスト（<8桁16進>-camera-rental.tdu-photoclub.workers.dev）のときだけ有効。
+// 本番ホストでは有効にならない（正規表現を広げないこと）。
+function devLoginEnabled(c: Context<AppEnv>): boolean {
+  if (c.env.ENABLE_DEV_LOGIN === "1") return true;
+  const host = new URL(c.req.url).hostname;
+  return /^[0-9a-f]{8}-camera-rental\.tdu-photoclub\.workers\.dev$/.test(host);
+}
 
-  const body = await c.req.json<{ member_id?: unknown }>().catch(() => null);
+// 仮ログインの役割ごとの固定値。discord_id は実在の Discord ID と衝突しない文字列にする。
+const DEV_MEMBERS = {
+  admin: { discordId: "dev-admin", name: "仮管理者", isAdmin: 1 },
+  member: { discordId: "dev-member", name: "仮部員", isAdmin: 0 },
+} as const;
+type DevRole = keyof typeof DEV_MEMBERS;
+
+function isDevRole(value: unknown): value is DevRole {
+  return value === "admin" || value === "member";
+}
+
+// その環境の DB にある仮ユーザーを使う。無ければ作る。
+// 停止・削除されていた場合は有効化して使う（仮ログインを確実に通すため）。
+async function findOrCreateDevMember(db: D1Database, role: DevRole): Promise<number> {
+  const seed = DEV_MEMBERS[role];
+  const selectByDiscordId = () =>
+    db.prepare("SELECT id FROM members WHERE discord_id = ?").bind(seed.discordId).first<{ id: number }>();
+
+  const existing = await selectByDiscordId();
+  if (existing) {
+    await db.prepare(
+      "UPDATE members SET name = ?, is_admin = ?, is_active = 1, deleted_at = NULL, updated_at = datetime('now') WHERE id = ?",
+    )
+      .bind(seed.name, seed.isAdmin, existing.id)
+      .run();
+    return existing.id;
+  }
+
+  let inserted: { id: number } | null;
+  try {
+    inserted = await db.prepare(
+      "INSERT INTO members (discord_id, name, is_admin) VALUES (?, ?, ?) RETURNING id",
+    )
+      .bind(seed.discordId, seed.name, seed.isAdmin)
+      .first<{ id: number }>();
+  } catch (err) {
+    // 二重クリックなどで同時に作られた場合は、作成済みの行を使う。
+    if (!(err instanceof Error && err.message.includes("UNIQUE constraint failed"))) throw err;
+    inserted = await selectByDiscordId();
+  }
+  if (!inserted) throw new Error("dev member could not be created");
+  return inserted.id;
+}
+
+// 仮ログインが有効かどうかだけを返す（画面の仮ログインボタンを出すかの判定用）。無効なら 404。
+authRoutes.get("/auth/dev-login", (c) => {
+  if (!devLoginEnabled(c)) return c.json({ error: "Not Found" }, 404);
+  return c.json({ enabled: true });
+});
+
+// 仮ログイン。
+// - { role: "admin" | "member" }: その環境の DB 内の仮ユーザーを find-or-create してログインする。
+// - { member_id: number }: 既存の指定部員としてログインする（従来どおり）。
+// 無効な環境では常に 404。
+authRoutes.post("/auth/dev-login", async (c) => {
+  if (!devLoginEnabled(c)) return c.json({ error: "Not Found" }, 404);
+
+  const body = await c.req.json<{ member_id?: unknown; role?: unknown }>().catch(() => null);
+
+  if (body?.role !== undefined) {
+    if (!isDevRole(body.role)) return c.json({ error: "role が不正です" }, 400);
+    const memberId = await findOrCreateDevMember(c.env.DB, body.role);
+    await setSessionCookie(c, memberId);
+    return c.json({ ok: true });
+  }
+
   const memberId = body?.member_id;
   if (typeof memberId !== "number" || !Number.isInteger(memberId)) {
     return c.json({ error: "member_id が不正です" }, 400);
