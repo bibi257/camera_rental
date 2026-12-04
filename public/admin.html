@@ -43,8 +43,8 @@
         <form id="equipment-form" class="admin-form" novalidate>
           <h3 class="form-title">機材を追加</h3>
           <label class="field">
-            <span>ID（必須・半角英数字と - _、32 文字まで）</span>
-            <input name="id" type="text" autocomplete="off" maxlength="32" required>
+            <span>ID（空欄なら自動で割り当て）</span>
+            <input name="id" type="text" autocomplete="off" maxlength="32" placeholder="例: CAM003">
           </label>
           <label class="field">
             <span>名前（必須）</span>
@@ -52,7 +52,13 @@
           </label>
           <label class="field">
             <span>種類（必須）</span>
-            <input name="category" type="text" autocomplete="off" required>
+            <select name="category" id="equipment-category" required>
+              <option value="">選んでください</option>
+            </select>
+          </label>
+          <label class="field" id="category-new-field" hidden>
+            <span>新しい種類の名前（必須）</span>
+            <input name="category-new" id="category-new" type="text" autocomplete="off">
           </label>
           <label class="field">
             <span>備考</span>

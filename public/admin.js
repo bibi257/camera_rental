@@ -157,8 +157,9 @@
       body: opts.body,
       rawBody: opts.rawBody,
       contentType: opts.contentType
-    }).then(function () {
-      showToast(opts.success, "ok");
+    }).then(function (data) {
+      // success は文字列、または応答を受けて文字列を返す関数（割り当てられた ID を出すときに使う）
+      showToast(typeof opts.success === "function" ? opts.success(data) : opts.success, "ok");
       if (opts.onSuccess) opts.onSuccess();
       return opts.reload();
     }, function (e) {
@@ -360,18 +361,94 @@
     return li;
   }
 
+  // ---------- 種類（追加フォーム） ----------
+
+  var NEW_CATEGORY = "__new__";
+
+  // 種類の select（一覧にあるとき）。テキスト入力だけに切り替わっていたら null
+  function categorySelect() {
+    return el.addForm.querySelector('select[name="category"]');
+  }
+
+  // 「新規追加…」を選んだときだけ、新しい種類名の入力欄を出す
+  function toggleNewCategory(focus) {
+    var select = categorySelect();
+    var isNew = !!select && select.value === NEW_CATEGORY;
+    el.categoryNewField.hidden = !isNew;
+    if (isNew && focus) el.categoryNew.focus();
+  }
+
+  function option(value, label) {
+    var o = make("option", "", label);
+    o.value = value;
+    return o;
+  }
+
+  // 種類の一覧（GET /api/categories の結果）で選択肢を作り直す
+  function renderCategories(names) {
+    var select = categorySelect();
+    if (!select) return; // 取得失敗でテキスト入力に切り替え済み
+    select.textContent = "";
+    select.appendChild(option("", "選んでください"));
+    names.forEach(function (name) {
+      select.appendChild(option(name, name));
+    });
+    select.appendChild(option(NEW_CATEGORY, "新規追加…"));
+    select.value = "";
+    toggleNewCategory(false);
+  }
+
+  // 種類の一覧が取れないときは、select をテキスト入力に差し替えて追加を止めない
+  function fallbackCategoryText() {
+    var select = categorySelect();
+    if (!select) return;
+    var input = make("input");
+    input.type = "text";
+    input.name = "category";
+    input.autocomplete = "off";
+    select.replaceWith(input);
+    el.categoryNewField.hidden = true;
+  }
+
+  function loadCategories() {
+    return api("/api/categories").then(renderCategories, function (e) {
+      if (e.status === 401) return showGuest(SESSION_EXPIRED);
+      fallbackCategoryText();
+    });
+  }
+
+  function onCategoryChange(e) {
+    if (e.target.name !== "category" || e.target.tagName !== "SELECT") return;
+    toggleNewCategory(true);
+  }
+
+  // 種類の値。「新規追加…」を選んでいれば新しい種類名の入力欄の値を使う
+  function readCategory(form) {
+    var field = form.querySelector('[name="category"]');
+    if (!field) return "";
+    if (field.tagName === "SELECT" && field.value === NEW_CATEGORY) {
+      return el.categoryNew.value.trim();
+    }
+    return field.value.trim();
+  }
+
+  function resetAddForm() {
+    el.addForm.reset();
+    toggleNewCategory(false);
+  }
+
   // 追加フォーム
   function onAddSubmit(e) {
     e.preventDefault();
     if (state.busy) return;
     var form = el.addForm;
     var body = {
-      id: readField(form, "id"),
+      id: readField(form, "id"), // 空欄ならサーバーが自動で割り当てる
       name: readField(form, "name"),
-      category: readField(form, "category"),
+      category: readCategory(form),
       note: readField(form, "note")
     };
-    if (!ID_PATTERN.test(body.id)) {
+    if (body.id && !ID_PATTERN.test(body.id)) {
       return showToast("機材 ID は半角英数字と - _ の 1〜32 文字で入力してください。", "error");
     }
     if (!body.name) return showToast("名前を入力してください。", "error");
@@ -381,9 +458,14 @@
       method: "POST",
       path: "/api/admin/equipment",
       body: body,
-      success: "「" + body.name + "」を追加しました。",
-      onSuccess: function () { form.reset(); },
-      reload: loadEquipment
+      success: function (row) {
+        return "「" + row.name + "」を追加しました（ID: " + row.id + "）。";
+      },
+      onSuccess: resetAddForm,
+      reload: function () {
+        // 新しい種類が増えていることがあるので、選択肢も読み直す
+        return Promise.all([loadEquipment(), loadCategories()]);
+      }
     });
   }
 
@@ -556,7 +638,7 @@
   // ---------- 起動 ----------
 
   function loadAll() {
-    return Promise.all([loadLoans(), loadEquipment(), loadMembers()]);
+    return Promise.all([loadLoans(), loadEquipment(), loadMembers(), loadCategories()]);
   }
 
   function init() {
@@ -570,6 +652,8 @@
     el.loansStatus = $("loans-status");
     el.loansList = $("loans-list");
     el.addForm = $("equipment-form");
+    el.categoryNewField = $("category-new-field");
+    el.categoryNew = $("category-new");
     el.equipmentStatus = $("equipment-status");
     el.equipmentList = $("equipment-list");
     el.membersStatus = $("members-status");
@@ -578,6 +662,7 @@
     el.loansList.addEventListener("click", onLoansClick);
     el.membersList.addEventListener("click", onMembersClick);
     el.addForm.addEventListener("submit", onAddSubmit);
+    el.addForm.addEventListener("change", onCategoryChange);
     el.equipmentList.addEventListener("submit", onEquipmentSave);
     el.equipmentList.addEventListener("click", onEquipmentClick);
     el.equipmentList.addEventListener("change", onImageChange);
