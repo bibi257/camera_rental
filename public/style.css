@@ -79,6 +79,9 @@
   --r-paper: 14px;
   --tap: 44px;
   --content-max: 640px;
+  --photo-w-sm: 96px;   /* 写真の大きさは固定（4:3）。スマホの利用者画面：左の列 */
+  --photo-h-sm: 72px;
+  --photo-h: 160px;     /* 640px 以上の利用者画面と管理画面：上に横幅いっぱい */
 
   /* 影 */
   --shadow-sticky: 0 1px 1px rgb(120 80 50 / 0.07),
@@ -553,15 +556,19 @@ main {
   margin-top: var(--sp-3);
 }
 
-/* 機材画像（管理画面：カード上部、利用者画面：左の列） */
+/* 機材画像：枠の大きさは固定。写真は切らずに枠の中へ収める（白い背景の製品写真が多いので地は surface）
+   管理画面：カード上部、利用者画面：スマホは左の列、640px 以上は上 */
 .card-image {
   display: block;
   width: 100%;
-  height: 160px;
+  max-width: 100%;
+  height: var(--photo-h);
   margin-bottom: var(--sp-3);
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 2px;
-  background: var(--muted);
+  background: var(--surface);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
 }
 
 /* 写真なしの枠：ファインダーの四隅だけを線で描く */
@@ -619,7 +626,7 @@ main {
 /* 利用者画面のカード：左に写真の列、点線で区切って右に本文、右上に選択の丸 */
 .catalog .card {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: calc(var(--photo-w-sm) + var(--sp-3) + var(--sp-2)) minmax(0, 1fr);
   grid-template-areas: "photo body";
   align-items: start;
   padding: 0;
@@ -628,9 +635,8 @@ main {
 .catalog .card .card-image,
 .catalog .card .card-photo-none {
   grid-area: photo;
-  width: auto;
-  height: auto;
-  aspect-ratio: 4 / 3;
+  width: var(--photo-w-sm);
+  height: var(--photo-h-sm);
   margin: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-3);
 }
 
@@ -1139,27 +1145,31 @@ body.has-selection main {
   display: block;
   width: 120px;
   height: 90px;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 2px;
-  background: var(--muted);
+  background: var(--surface);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
 }
 
 /* ---------- 広い画面 ---------- */
 
 @media (min-width: 640px) {
   #equipment-list {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--sp-4);
   }
 
   .catalog .card {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "photo" "body";
     grid-template-rows: auto 1fr;
   }
 
   .catalog .card .card-image,
   .catalog .card .card-photo-none {
+    width: calc(100% - var(--sp-3) * 2);
+    height: var(--photo-h);
     margin: var(--sp-3);
   }
 
