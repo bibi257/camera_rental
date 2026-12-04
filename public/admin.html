@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;600&display=swap">
   <link rel="stylesheet" href="/style.css">
+  <script src="/select.js" defer></script>
   <script src="/admin.js" defer></script>
 </head>
 <body>
@@ -77,6 +78,24 @@
 
       <section class="block" aria-labelledby="members-heading">
         <h2 id="members-heading" class="block-title">部員管理</h2>
+
+        <form id="member-form" class="admin-form" novalidate>
+          <h3 class="form-title">部員を追加</h3>
+          <div class="sheet-field">
+            <label class="field">
+              <span>Discord ID（必須）</span>
+              <input name="discord_id" type="text" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="例: 123456789012345678" aria-describedby="member-id-hint">
+            </label>
+            <p id="member-id-hint" class="field-hint">Discord の設定で開発者モードをオンにすると、プロフィールのメニューから「ユーザーIDをコピー」で取れます</p>
+          </div>
+          <label class="field">
+            <span>名前（必須）</span>
+            <input name="name" type="text" autocomplete="off">
+          </label>
+          <p class="field-hint">本人が Discord でログインすると、この部員に紐づきます（部員ロールが必要です）。名前はログイン時に Discord の表示名に変わります。</p>
+          <button class="btn btn-primary" type="submit">部員を追加</button>
+        </form>
+
         <p id="members-status" class="status-text" hidden></p>
         <ul id="members-list" class="stack" hidden></ul>
       </section>

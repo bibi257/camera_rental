@@ -12,12 +12,13 @@ async function authenticate(c: Context<AppEnv>): Promise<AuthResult> {
   if (!session) return { status: 401, error: "ログインが必要です" };
 
   const member = await c.env.DB.prepare(
-    "SELECT id, discord_id, name, is_admin, is_active, created_at, updated_at FROM members WHERE id = ?",
+    "SELECT id, discord_id, name, is_admin, is_active, deleted_at, created_at, updated_at FROM members WHERE id = ?",
   )
     .bind(session.memberId)
     .first<Member>();
   if (!member) return { status: 401, error: "ログインが必要です" };
-  if (member.is_active !== 1) return { status: 403, error: "このアカウントは無効化されています" };
+  if (member.deleted_at !== null) return { status: 403, error: "このアカウントは利用できません" };
+  if (member.is_active !== 1) return { status: 403, error: "このアカウントは一時停止されています" };
 
   return { member };
 }

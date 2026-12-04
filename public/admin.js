@@ -34,7 +34,13 @@
     // 画像の URL に付ける版番号。差し替え後に古いサムネイルを出さないため、画像を変えるたびに更新する。
     imageVersion: String(Date.now()),
     // 編集欄を開いている機材の ID。一覧を描き直しても開いたままにする
-    openEditors: {}
+    openEditors: {},
+    // 編集欄を開いている部員の ID（同上）
+    openMembers: {},
+    // 部員の「借りられない機材」の選択肢に使う
+    equipmentItems: null,
+    categories: null,
+    members: null
   };
   var toastTimer = null;
 
@@ -241,6 +247,8 @@
   }
 
   function renderEquipment(items) {
+    state.equipmentItems = items;
+    renderMembers(); // 禁止の選択肢を最新の機材にする
     clearList(el.equipmentList);
     if (!items.length) {
       setStatus(el.equipmentStatus, "機材はまだ登録されていません。上のフォームから追加できます。");
@@ -410,6 +418,8 @@
 
   // 種類の一覧（GET /api/categories の結果）で選択肢を作り直す
   function renderCategories(names) {
+    state.categories = names;
+    renderMembers(); // 禁止の選択肢を最新の種類にする
     var select = categorySelect();
     if (!select) return; // 取得失敗でテキスト入力に切り替え済み
     select.textContent = "";
@@ -596,67 +606,300 @@
 
   // ---------- 部員管理 ----------
 
+  var DISCORD_ID_PATTERN = /^\d{17,20}$/;
+
   function loadMembers() {
     setStatus(el.membersStatus, "読み込み中…");
-    return api("/api/admin/members").then(renderMembers, function (e) {
+    return api("/api/admin/members").then(function (members) {
+      state.members = members;
+      renderMembers();
+    }, function (e) {
+      state.members = null;
       failSection(e, el.membersList, el.membersStatus);
     });
   }
 
-  function renderMembers(members) {
+  function renderMembers() {
+    var members = state.members;
+    if (!members) return;
     clearList(el.membersList);
     if (!members.length) {
-      setStatus(el.membersStatus, "部員はまだ登録されていません。");
+      setStatus(el.membersStatus, "部員はまだ登録されていません。上のフォームから追加できます。");
       return;
     }
     setStatus(el.membersStatus, "");
     members.forEach(function (m) {
-      el.membersList.appendChild(buildMemberRow(m));
+      el.membersList.appendChild(buildMemberCard(m));
     });
     el.membersList.hidden = false;
   }
 
-  function buildMemberRow(m) {
-    var li = make("li", "row");
-    var text = make("div", "row-text");
-    text.appendChild(make("p", "row-name", m.name));
-    text.appendChild(make("p", "row-meta", m.is_admin ? "管理者" : "部員"));
-    text.appendChild(make("p", "row-meta", m.is_active ? "状態: 有効" : "状態: 無効"));
-    li.appendChild(text);
+  // 禁止 1 件の表示名
+  function banLabel(ban) {
+    return ban.type === "category"
+      ? "種類「" + ban.category + "」すべて"
+      : ban.equipment_id + " " + (ban.equipment_name || "");
+  }
 
-    // 自分自身の行には切替ボタンを出さない（締め出し防止。サーバーでも拒否する）
-    if (state.me && m.id === state.me.id) {
-      text.appendChild(make("p", "row-meta", "（あなた）"));
-      return li;
+  // 禁止を追加する select。すでに禁止しているもの・廃棄の機材は出さない
+  function banSelect(m) {
+    var bannedCategory = {};
+    var bannedEquipment = {};
+    m.bans.forEach(function (b) {
+      if (b.type === "category") bannedCategory[b.category] = true;
+      else bannedEquipment[b.equipment_id] = true;
+    });
+
+    var select = make("select");
+    select.name = "ban";
+    select.appendChild(option("", "選んでください"));
+
+    var categories = (state.categories || []).filter(function (c) { return !bannedCategory[c]; });
+    if (categories.length) {
+      var byCategory = make("optgroup");
+      byCategory.label = "種類ごと（その種類の機材すべて）";
+      categories.forEach(function (c) {
+        byCategory.appendChild(option("category:" + c, c));
+      });
+      select.appendChild(byCategory);
     }
 
-    var b = make("button", "btn " + (m.is_active ? "btn-ghost" : "btn-primary"),
-      m.is_active ? "無効にする" : "有効にする");
+    var items = (state.equipmentItems || []).filter(function (item) {
+      return item.condition !== "retired" && !bannedEquipment[item.id];
+    });
+    if (items.length) {
+      var byItem = make("optgroup");
+      byItem.label = "機材 1 点ずつ";
+      items.forEach(function (item) {
+        byItem.appendChild(option("equipment:" + item.id, item.id + " " + item.name));
+      });
+      select.appendChild(byItem);
+    }
+    return select;
+  }
+
+  function actionButton(label, className, action, m, ariaLabel) {
+    var b = make("button", "btn " + className, label);
     b.type = "button";
-    b.dataset.action = "toggle-member";
+    b.dataset.action = action;
     b.dataset.memberId = String(m.id);
     b.dataset.name = m.name;
-    b.dataset.active = m.is_active ? "1" : "0";
-    b.setAttribute("aria-label", m.name + "を" + (m.is_active ? "無効にする" : "有効にする"));
-    li.appendChild(b);
+    if (ariaLabel) b.setAttribute("aria-label", ariaLabel);
+    return b;
+  }
+
+  // 借りられない機材の一覧と追加欄
+  function buildBanBlock(m) {
+    var box = make("div", "ban-block");
+    box.appendChild(make("h4", "sub-title", "借りられない機材"));
+
+    if (m.bans.length) {
+      var list = make("ul", "ban-list");
+      m.bans.forEach(function (ban) {
+        var li = make("li", "ban-item");
+        li.appendChild(make("span", "ban-name", banLabel(ban)));
+        var b = actionButton("解除", "btn-ghost", "unban", m, banLabel(ban) + "の禁止を解除する");
+        b.dataset.banId = String(ban.id);
+        b.dataset.label = banLabel(ban);
+        li.appendChild(b);
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+    } else {
+      box.appendChild(make("p", "status-text", "設定していません。"));
+    }
+
+    var form = make("form", "ban-add");
+    form.noValidate = true;
+    form.dataset.memberId = String(m.id);
+    form.dataset.name = m.name;
+    form.appendChild(labelled("追加する（種類か機材を選ぶ）", banSelect(m)));
+    var add = make("button", "btn btn-ghost", "借りられないようにする");
+    add.type = "submit";
+    add.setAttribute("aria-label", m.name + "が借りられないようにする");
+    form.appendChild(add);
+    box.appendChild(form);
+    return box;
+  }
+
+  function buildMemberCard(m) {
+    var isMe = !!state.me && m.id === state.me.id;
+    var li = make("li", "card member-card" + (m.is_active ? "" : " is-paused"));
+
+    var head = make("div", "card-head");
+    head.appendChild(make("h3", "card-name", m.name + (isMe ? "（あなた）" : "")));
+    head.appendChild(make("span", "badge " + (m.is_active ? "badge-available" : "badge-repair"),
+      m.is_active ? "利用中" : "一時停止"));
+    li.appendChild(head);
+
+    var facts = make("dl", "facts");
+    facts.appendChild(make("dt", "", "区分"));
+    facts.appendChild(make("dd", "", m.is_admin ? "管理者" : "部員"));
+    facts.appendChild(make("dt", "", "Discord"));
+    facts.appendChild(make("dd", "", m.discord_id || "未連携"));
+    if (m.active_loans > 0) {
+      facts.appendChild(make("dt", "", "貸出中"));
+      facts.appendChild(make("dd", "", m.active_loans + "点"));
+    }
+    li.appendChild(facts);
+    if (m.bans.length) {
+      li.appendChild(make("p", "restricted-info",
+        "借りられない: " + m.bans.map(banLabel).join("、")));
+    }
+
+    var details = make("details", "admin-details");
+    details.open = !!state.openMembers[m.id];
+    details.addEventListener("toggle", function () {
+      if (details.open) state.openMembers[m.id] = true;
+      else delete state.openMembers[m.id];
+    });
+    var summary = make("summary", "btn btn-ghost");
+    summary.appendChild(make("span", "when-closed", "編集する"));
+    summary.appendChild(make("span", "when-open", "編集を閉じる"));
+    summary.appendChild(make("span", "visually-hidden", "（" + m.name + "）"));
+    details.appendChild(summary);
+
+    var form = make("form", "admin-edit member-edit");
+    form.noValidate = true;
+    form.dataset.memberId = String(m.id);
+    form.appendChild(labelled("名前", textInput("name", m.name)));
+    var save = make("button", "btn btn-primary", "保存する");
+    save.type = "submit";
+    save.setAttribute("aria-label", m.name + "の変更を保存する");
+    form.appendChild(save);
+    details.appendChild(form);
+
+    details.appendChild(buildBanBlock(m));
+
+    // 自分自身は一時停止・削除できない（締め出し防止。サーバーでも拒否する）
+    var actions = make("div", "member-actions");
+    if (isMe) {
+      actions.appendChild(make("p", "status-text", "自分自身は一時停止・削除できません。"));
+    } else {
+      actions.appendChild(m.is_active
+        ? actionButton("一時停止する", "btn-ghost", "toggle-member", m, m.name + "を一時停止する")
+        : actionButton("再開する", "btn-primary", "toggle-member", m, m.name + "を再開する"));
+      actions.lastChild.dataset.active = m.is_active ? "1" : "0";
+      actions.appendChild(actionButton("一覧から削除", "btn-ghost", "delete-member", m, m.name + "を一覧から削除する"));
+    }
+    details.appendChild(actions);
+
+    li.appendChild(details);
     return li;
+  }
+
+  function memberPath(id, rest) {
+    return "/api/admin/members/" + encodeURIComponent(id) + (rest || "");
+  }
+
+  // 部員の追加
+  function onMemberAddSubmit(e) {
+    e.preventDefault();
+    if (state.busy) return;
+    var form = el.memberForm;
+    var body = { discord_id: readField(form, "discord_id"), name: readField(form, "name") };
+    if (!DISCORD_ID_PATTERN.test(body.discord_id)) {
+      return showToast("Discord ID は数字 17〜20 桁で入力してください。", "error");
+    }
+    if (!body.name) return showToast("名前を入力してください。", "error");
+
+    runAction({
+      method: "POST",
+      path: "/api/admin/members",
+      body: body,
+      success: function (row) {
+        return row.restored
+          ? "削除していた「" + row.name + "」を元に戻しました。"
+          : "「" + row.name + "」を追加しました。";
+      },
+      onSuccess: function () {
+        form.reset();
+      },
+      reload: loadMembers
+    });
+  }
+
+  // 名前の保存・禁止の追加（各カードのフォーム）
+  function onMembersSubmit(e) {
+    var form = e.target;
+    if (!form.classList) return;
+    var isEdit = form.classList.contains("member-edit");
+    var isBan = form.classList.contains("ban-add");
+    if (!isEdit && !isBan) return;
+    e.preventDefault();
+    if (state.busy) return;
+    var id = form.dataset.memberId;
+
+    if (isEdit) {
+      var name = readField(form, "name");
+      if (!name) return showToast("名前を入力してください。", "error");
+      return runAction({
+        method: "PATCH",
+        path: memberPath(id),
+        body: { name: name },
+        success: "「" + name + "」を保存しました。",
+        reload: loadMembers
+      });
+    }
+
+    var value = readField(form, "ban");
+    var sep = value.indexOf(":");
+    if (sep < 0) return showToast("借りられないようにする種類か機材を選んでください。", "error");
+    var kind = value.slice(0, sep);
+    var target = value.slice(sep + 1);
+    var body = kind === "category" ? { category: target } : { equipment_id: target };
+    var what = kind === "category" ? "種類「" + target + "」" : target;
+    runAction({
+      method: "POST",
+      path: memberPath(id, "/bans"),
+      body: body,
+      success: "「" + form.dataset.name + "」は " + what + " を借りられなくなりました。",
+      reload: loadMembers
+    });
   }
 
   function onMembersClick(e) {
     var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
-    if (!btn || btn.disabled || btn.dataset.action !== "toggle-member") return;
+    if (!btn || btn.disabled) return;
+    var id = btn.dataset.memberId;
+    var name = btn.dataset.name;
 
-    var wasActive = btn.dataset.active === "1";
-    if (wasActive && !window.confirm("「" + btn.dataset.name + "」を無効にします。無効の部員はログインできなくなります。よろしいですか？")) {
-      return;
+    if (btn.dataset.action === "toggle-member") {
+      var wasActive = btn.dataset.active === "1";
+      if (wasActive && !window.confirm("「" + name + "」を一時停止します。再開するまでログインできません。よろしいですか？")) {
+        return;
+      }
+      runAction({
+        method: "PATCH",
+        path: memberPath(id),
+        body: { is_active: !wasActive },
+        success: "「" + name + "」を" + (wasActive ? "一時停止" : "再開") + "しました。",
+        reload: loadMembers
+      });
+    } else if (btn.dataset.action === "delete-member") {
+      if (!window.confirm("「" + name + "」を一覧から削除します。ログインできなくなり、有効な予約は取り消されます（貸出の記録は残ります）。よろしいですか？")) {
+        return;
+      }
+      runAction({
+        method: "DELETE",
+        path: memberPath(id),
+        success: function (data) {
+          return "「" + name + "」を削除しました。" +
+            (data.cancelled_reservations ? "予約 " + data.cancelled_reservations + " 件を取り消しました。" : "");
+        },
+        onSuccess: function () {
+          delete state.openMembers[id];
+        },
+        reload: loadMembers
+      });
+    } else if (btn.dataset.action === "unban") {
+      runAction({
+        method: "DELETE",
+        path: memberPath(id, "/bans/" + encodeURIComponent(btn.dataset.banId)),
+        success: "「" + name + "」の " + btn.dataset.label + " の禁止を解除しました。",
+        reload: loadMembers
+      });
     }
-    runAction({
-      method: "PATCH",
-      path: "/api/admin/members/" + encodeURIComponent(btn.dataset.memberId),
-      body: { is_active: !wasActive },
-      success: "「" + btn.dataset.name + "」を" + (wasActive ? "無効" : "有効") + "にしました。",
-      reload: loadMembers
-    });
   }
 
   // ---------- 起動 ----------
@@ -682,9 +925,12 @@
     el.equipmentList = $("equipment-list");
     el.membersStatus = $("members-status");
     el.membersList = $("members-list");
+    el.memberForm = $("member-form");
 
     el.loansList.addEventListener("click", onLoansClick);
     el.membersList.addEventListener("click", onMembersClick);
+    el.membersList.addEventListener("submit", onMembersSubmit);
+    el.memberForm.addEventListener("submit", onMemberAddSubmit);
     el.addForm.addEventListener("submit", onAddSubmit);
     el.addForm.addEventListener("change", onCategoryChange);
     el.equipmentList.addEventListener("submit", onEquipmentSave);
