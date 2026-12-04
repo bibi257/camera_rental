@@ -37,12 +37,88 @@
       </section>
 
       <section class="block" aria-labelledby="list-heading">
-        <h2 id="list-heading" class="block-title">機材一覧</h2>
+        <h2 id="list-heading" class="block-title" tabindex="-1">機材一覧</h2>
         <div id="chips" class="chips" role="group" aria-label="種類で絞り込み"></div>
         <p id="list-status" class="status-text" hidden></p>
         <ul id="equipment-list" class="stack" hidden></ul>
       </section>
     </div>
   </main>
+
+  <div id="select-bar" class="select-bar" hidden>
+    <div class="select-bar-inner">
+      <p id="select-count" class="select-count" aria-live="polite"></p>
+      <div class="select-actions">
+        <button id="select-clear-btn" type="button" class="btn btn-ghost">選択を解除</button>
+        <button id="select-open-btn" type="button" class="btn btn-primary">詳細を入力する</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="loan-sheet" class="sheet" aria-labelledby="loan-sheet-title">
+    <form id="loan-form" class="sheet-body" novalidate>
+      <div class="sheet-head">
+        <h2 id="loan-sheet-title" class="sheet-title" tabindex="-1">貸出の詳細</h2>
+        <button id="loan-close-btn" type="button" class="btn btn-ghost">閉じる</button>
+      </div>
+      <p id="loan-error" class="sheet-error" role="alert" hidden></p>
+
+      <div>
+        <p class="sheet-label">借りる機材</p>
+        <ul id="loan-items" class="sheet-items"></ul>
+      </div>
+
+      <div class="sheet-field">
+        <label class="field">
+          <span>返却日（必須）</span>
+          <input id="loan-due" type="date" aria-describedby="loan-due-hint">
+        </label>
+        <p id="loan-due-hint" class="field-hint" aria-live="polite"></p>
+        <div id="loan-quick" class="quick-dates" role="group" aria-label="返却日のすばやい指定">
+          <button type="button" class="btn btn-ghost" data-days="1">+1日</button>
+          <button type="button" class="btn btn-ghost" data-days="3">+3日</button>
+          <button type="button" class="btn btn-ghost" data-days="7">1週間</button>
+        </div>
+      </div>
+
+      <div class="sheet-field">
+        <label class="field">
+          <span>備考（任意）</span>
+          <textarea id="loan-note" rows="3" maxlength="200" aria-describedby="loan-note-help loan-note-count"></textarea>
+        </label>
+        <p id="loan-note-help" class="field-hint">借りた人と管理者だけが見られます</p>
+        <p id="loan-note-count" class="field-hint"></p>
+      </div>
+
+      <button id="loan-submit-btn" type="submit" class="btn btn-primary btn-block">1点を借りる</button>
+    </form>
+  </dialog>
+
+  <dialog id="due-sheet" class="sheet" aria-labelledby="due-sheet-title">
+    <form id="due-form" class="sheet-body" novalidate>
+      <div class="sheet-head">
+        <h2 id="due-sheet-title" class="sheet-title" tabindex="-1">返却日を変更</h2>
+        <button id="due-close-btn" type="button" class="btn btn-ghost">閉じる</button>
+      </div>
+      <p id="due-target" class="sheet-label"></p>
+      <p id="due-error" class="sheet-error" role="alert" hidden></p>
+
+      <div class="sheet-field">
+        <label class="field">
+          <span>返却日（必須）</span>
+          <input id="due-input" type="date" aria-describedby="due-hint">
+        </label>
+        <p id="due-hint" class="field-hint" aria-live="polite"></p>
+        <div id="due-quick" class="quick-dates" role="group" aria-label="返却日のすばやい指定">
+          <button type="button" class="btn btn-ghost" data-days="1">+1日</button>
+          <button type="button" class="btn btn-ghost" data-days="3">+3日</button>
+          <button type="button" class="btn btn-ghost" data-days="7">1週間</button>
+        </div>
+        <button id="due-suggest-btn" type="button" class="btn btn-ghost btn-block" hidden></button>
+      </div>
+
+      <button id="due-submit-btn" type="submit" class="btn btn-primary btn-block">返却日を変更する</button>
+    </form>
+  </dialog>
 </body>
 </html>

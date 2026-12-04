@@ -718,11 +718,17 @@ body.catalog .card-photo-none .corner-bl {
   border-bottom-width: 1px;
 }
 
-/* 貸出中：写真を白黒にして薄くする */
+/* 貸出中・返却超過：写真を白黒にして薄くする（超過は枠線を濃くして区別する） */
 body.catalog .card-lent .card-image,
-body.catalog .card-lent .card-photo-none {
+body.catalog .card-lent .card-photo-none,
+body.catalog .card-overdue .card-image,
+body.catalog .card-overdue .card-photo-none {
   filter: grayscale(1);
   opacity: 0.45;
+}
+
+body.catalog .card-overdue {
+  border-color: var(--ink);
 }
 
 body.catalog .card-name {
@@ -754,8 +760,9 @@ body.catalog .mark-available {
   background: currentColor;
 }
 
-/* 貸出中: 左半分だけ塗った四角 */
-body.catalog .mark-lent {
+/* 貸出中・返却超過: 左半分だけ塗った四角（超過も同じ形。違いは文字で示す） */
+body.catalog .mark-lent,
+body.catalog .mark-overdue {
   border: 1.5px solid currentColor;
   background: linear-gradient(90deg, currentColor 50%, transparent 50%);
 }
@@ -832,4 +839,281 @@ body.catalog .toast {
 
 body.catalog .toast-error {
   box-shadow: inset 0 -4px 0 var(--rule-soft);
+}
+
+/* ---------- 利用者画面：複数選択（選択トグル・固定バー） ---------- */
+
+body.catalog .card {
+  position: relative;
+}
+
+body.catalog .card.is-selected {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* 選択トグル：カード右上・44px 四方。選択中は塗り、チェックの形でも示す（色だけに頼らない） */
+body.catalog .pick {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+body.catalog .pick:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+body.catalog .pick[aria-pressed="true"] {
+  background: var(--face);
+  border-color: var(--face);
+  color: var(--face-ink);
+}
+
+body.catalog .pick-mark {
+  width: 14px;
+  height: 8px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(-45deg);
+  visibility: hidden;
+}
+
+body.catalog .pick[aria-pressed="true"] .pick-mark {
+  visibility: visible;
+}
+
+/* 画面下の固定バー（1 点以上選ぶと出る）。一覧の末尾が隠れないよう本文に余白を取る */
+body.catalog .select-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  background: var(--surface);
+  border-top: 1px solid var(--ink);
+}
+
+body.catalog .select-bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+}
+
+body.catalog .select-count {
+  font-weight: 700;
+}
+
+body.catalog .select-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+body.has-selection main {
+  padding-bottom: 152px;
+}
+
+/* ---------- 利用者画面：下から出るシート（dialog） ---------- */
+
+body.catalog .sheet {
+  position: fixed;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  max-width: 640px;
+  max-height: 90vh;
+  margin: 0 auto;
+  padding: 0;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  border-top: 1px solid var(--ink);
+  border-radius: 0;
+}
+
+body.catalog .sheet::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+body.catalog .sheet[open] {
+  animation: sheet-up 180ms ease-out;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.catalog .sheet[open] {
+    animation: none;
+  }
+}
+
+body.catalog .sheet-body {
+  display: grid;
+  gap: 16px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+body.catalog .sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+body.catalog .sheet-title {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+body.catalog .sheet-label {
+  font-size: 0.875rem;
+  font-weight: 300;
+}
+
+body.catalog .sheet-error {
+  padding: 10px 12px;
+  border-left: 4px solid var(--ink);
+  font-weight: 700;
+}
+
+body.catalog .sheet-field {
+  display: grid;
+  gap: 8px;
+}
+
+body.catalog .field-hint {
+  font-size: 0.875rem;
+  font-weight: 300;
+}
+
+body.catalog .field > input,
+body.catalog .field > textarea {
+  border: 1px solid var(--ink);
+  border-radius: 0;
+}
+
+body.catalog .field > textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 8px 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+body.catalog .field > textarea:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+body.catalog .quick-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+body.catalog .quick-dates .btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-weight: 400;
+}
+
+body.catalog .sheet-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+body.catalog .sheet-item {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+body.catalog .sheet-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+body.catalog .remove-btn {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+  font-weight: 300;
+}
+
+body.catalog .sheet-item-fail {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+body.catalog .sheet-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+body.catalog .sheet-item-actions .btn {
+  min-height: 44px;
+}
+
+/* ---------- 利用者画面：自分の貸出の返却日 ---------- */
+
+body.catalog .row-due {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+body.catalog .row-due .badge-mark {
+  margin-right: 6px;
+}
+
+body.catalog .row-actions {
+  display: grid;
+  gap: 8px;
+}
+
+body.catalog .row-actions .btn {
+  width: 100%;
+  min-height: 52px;
 }
