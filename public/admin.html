@@ -45,32 +45,37 @@
       <section class="block" aria-labelledby="equipment-heading">
         <h2 id="equipment-heading" class="block-title">機材管理</h2>
 
-        <form id="equipment-form" class="admin-form" novalidate>
-          <h3 class="form-title">機材を追加</h3>
-          <label class="field">
-            <span>ID（空欄なら自動で割り当て）</span>
-            <input name="id" type="text" autocomplete="off" maxlength="32" placeholder="例: CAM003">
-          </label>
-          <label class="field">
-            <span>名前（必須）</span>
-            <input name="name" type="text" autocomplete="off" required>
-          </label>
-          <label class="field">
-            <span>種類（必須）</span>
-            <select name="category" id="equipment-category" required>
-              <option value="">選んでください</option>
-            </select>
-          </label>
-          <label class="field" id="category-new-field" hidden>
-            <span>新しい種類の名前（必須）</span>
-            <input name="category-new" id="category-new" type="text" autocomplete="off">
-          </label>
-          <label class="field">
-            <span>備考</span>
-            <input name="note" type="text" autocomplete="off">
-          </label>
-          <button id="equipment-add-btn" class="btn btn-primary" type="submit" data-action="add-equipment">機材を追加</button>
-        </form>
+        <details class="admin-details add-details">
+          <summary class="btn btn-ghost">
+            <span class="when-closed">機材を追加</span>
+            <span class="when-open">追加を閉じる</span>
+          </summary>
+          <form id="equipment-form" class="admin-form" novalidate>
+            <label class="field">
+              <span>ID（空欄なら自動で割り当て）</span>
+              <input name="id" type="text" autocomplete="off" maxlength="32" placeholder="例: CAM003">
+            </label>
+            <label class="field">
+              <span>名前（必須）</span>
+              <input name="name" type="text" autocomplete="off" required>
+            </label>
+            <label class="field">
+              <span>種類（必須）</span>
+              <select name="category" id="equipment-category" required>
+                <option value="">選んでください</option>
+              </select>
+            </label>
+            <label class="field" id="category-new-field" hidden>
+              <span>新しい種類の名前（必須）</span>
+              <input name="category-new" id="category-new" type="text" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>備考</span>
+              <input name="note" type="text" autocomplete="off">
+            </label>
+            <button id="equipment-add-btn" class="btn btn-primary" type="submit" data-action="add-equipment">機材を追加</button>
+          </form>
+        </details>
 
         <p id="equipment-status" class="status-text" hidden></p>
         <ul id="equipment-list" class="stack" hidden></ul>
@@ -79,22 +84,27 @@
       <section class="block" aria-labelledby="members-heading">
         <h2 id="members-heading" class="block-title">部員管理</h2>
 
-        <form id="member-form" class="admin-form" novalidate>
-          <h3 class="form-title">部員を追加</h3>
-          <div class="sheet-field">
+        <details class="admin-details add-details">
+          <summary class="btn btn-ghost">
+            <span class="when-closed">部員を追加</span>
+            <span class="when-open">追加を閉じる</span>
+          </summary>
+          <form id="member-form" class="admin-form" novalidate>
+            <div class="sheet-field">
+              <label class="field">
+                <span>Discord ID（必須）</span>
+                <input name="discord_id" type="text" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="例: 123456789012345678" aria-describedby="member-id-hint">
+              </label>
+              <p id="member-id-hint" class="field-hint">Discord の設定で開発者モードをオンにすると、プロフィールのメニューから「ユーザーIDをコピー」で取れます</p>
+            </div>
             <label class="field">
-              <span>Discord ID（必須）</span>
-              <input name="discord_id" type="text" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="例: 123456789012345678" aria-describedby="member-id-hint">
+              <span>名前（必須）</span>
+              <input name="name" type="text" autocomplete="off">
             </label>
-            <p id="member-id-hint" class="field-hint">Discord の設定で開発者モードをオンにすると、プロフィールのメニューから「ユーザーIDをコピー」で取れます</p>
-          </div>
-          <label class="field">
-            <span>名前（必須）</span>
-            <input name="name" type="text" autocomplete="off">
-          </label>
-          <p class="field-hint">本人が Discord でログインすると、この部員に紐づきます（部員ロールが必要です）。名前はログイン時に Discord の表示名に変わります。</p>
-          <button class="btn btn-primary" type="submit">部員を追加</button>
-        </form>
+            <p class="field-hint">本人が Discord でログインすると、この部員に紐づきます（部員ロールが必要です）。名前はログイン時に Discord の表示名に変わります。</p>
+            <button class="btn btn-primary" type="submit">部員を追加</button>
+          </form>
+        </details>
 
         <p id="members-status" class="status-text" hidden></p>
         <ul id="members-list" class="stack" hidden></ul>
