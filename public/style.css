@@ -560,6 +560,7 @@ main {
   background: var(--sticky);
   border-radius: var(--r-sticky);
   box-shadow: var(--shadow-sticky);
+  transition: box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .card-head {
@@ -748,7 +749,7 @@ main {
   cursor: pointer;
 }
 
-/* 未選択：細い丸。選択中：薄い柿の面＋濃い柿の丸と ✓ */
+/* 未選択：細い丸。選択中：柿の丸の塗りつぶし（チェックマークは出さず、選択はカードの枠の光で示す） */
 .pick::before {
   content: "";
   position: absolute;
@@ -764,31 +765,21 @@ main {
 }
 
 .pick[aria-pressed="true"]::before {
-  background: var(--accent-soft);
+  background: var(--accent);
   border-color: var(--accent-ink);
   animation: pick-pop var(--dur-base) var(--ease-out);
 }
 
+/* チェックマークは出さない（DOM には残すが、CSS で隠す） */
 .pick-mark {
-  position: relative;
-  width: 11px;
-  height: 6px;
-  border-left: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(-1px) rotate(-45deg) scale(0.5);
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
+  display: none;
 }
 
-.pick[aria-pressed="true"] .pick-mark {
-  transform: translateY(-1px) rotate(-45deg) scale(1);
-  opacity: 1;
-}
-
-/* 選んだカード：付箋の地を薄い柿にする（形は変えない） */
+/* 選んだカード：付箋の地を薄い柿にし、枠を光らせる（光は控えめに 16px） */
 .card.is-selected {
   background: var(--accent-soft);
+  box-shadow: var(--shadow-sticky), 0 0 0 2px var(--accent-ink),
+    0 0 16px color-mix(in srgb, var(--accent) 65%, transparent);
 }
 
 /* ---------- 画面下の固定バー（1 点以上選ぶと出る） ---------- */
