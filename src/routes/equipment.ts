@@ -20,6 +20,8 @@ type EquipmentRow = {
   borrowed_at: string | null;
   // 未返却の貸出の返却予定日（未設定・貸出なしは NULL）。
   due_date: string | null;
+  // 未返却の貸出の備考（なしは NULL）。部員全員に見える。
+  loan_note: string | null;
   // 次の有効な予約（今日より後に終わるものの中で最も早いもの）。無ければ NULL。
   next_member_id: number | null;
   next_start_date: string | null;
@@ -60,7 +62,7 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
             (e.image_data IS NOT NULL) AS has_image,
             EXISTS (SELECT 1 FROM member_bans b
                     WHERE b.member_id = ? AND (b.equipment_id = e.id OR b.category = e.category)) AS restricted,
-            l.id AS loan_id, l.borrowed_at, l.due_date, m.name AS borrower_name,
+            l.id AS loan_id, l.borrowed_at, l.due_date, l.note AS loan_note, m.name AS borrower_name,
             nr.member_id AS next_member_id, nr.start_date AS next_start_date,
             nr.end_date AS next_end_date, rm.name AS next_member_name
      FROM equipment e
@@ -86,6 +88,7 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
         borrower_name,
         borrowed_at,
         due_date,
+        loan_note,
         has_image,
         restricted,
         next_member_id,
@@ -103,6 +106,7 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
           status: equipmentStatus(item.condition, loan_id !== null, due_date, today, reservedNow),
           due_date,
           loan_id,
+          loan_note,
           borrower_name,
           borrowed_at,
           next_reservation:

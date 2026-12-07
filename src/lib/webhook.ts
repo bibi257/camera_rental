@@ -24,11 +24,19 @@ function displayEquipment(equipment: { id: string; name: string }): string {
   return `${plainName(equipment.name)}（${equipment.id}）`;
 }
 
-export type BorrowedItem = { id: string; name: string; due_date: string | null };
+// 備考は 1 行にまとめ、メンション記法を無効化して「備考: …」の行にする（機材ごとの備考もこの書式）。
+// 備考がなければ null（行を出さない）。
+function noteLine(note: string | null, indent = ""): string | null {
+  if (!note) return null;
+  return `${indent}備考: ${plainName(note.replace(/\s*\n\s*/g, " "))}`;
+}
 
-// 純粋関数。貸出の通知文を組み立てる。備考は載せない。
-// 1 点: 「📷 @A が α7 III（CAM01）を借りました（返却予定 12/10(木)）」
+export type BorrowedItem = { id: string; name: string; due_date: string | null; note: string | null };
+
+// 純粋関数。貸出の通知文を組み立てる。備考がある機材だけ「備考: …」の行を付ける。
+// 1 点: 「📷 @A が α7 III（CAM01）を借りました（返却予定 12/10(木)）」（備考があれば次の行）
 // 複数: 1 通にまとめ、同じ返却日なら見出しに、違う返却日なら行ごとに返却日を付ける。
+// 複数点の備考は各機材の行の下に字下げして付けるので、どの機材の備考かが分かる。
 export function buildBorrowMessage(
   member: { name: string; discord_id: string | null },
   items: BorrowedItem[],
@@ -38,7 +46,8 @@ export function buildBorrowMessage(
   if (items.length === 1) {
     const [item] = items;
     const due = item.due_date ? `（返却予定 ${formatDueLabel(item.due_date)}）` : "";
-    return `📷 ${who} が ${displayEquipment(item)}を借りました${due}`;
+    const head = `📷 ${who} が ${displayEquipment(item)}を借りました${due}`;
+    return [head, noteLine(item.note)].filter((line) => line !== null).join("\n");
   }
 
   const dueDates = new Set(items.map((item) => item.due_date));
@@ -46,22 +55,30 @@ export function buildBorrowMessage(
   const header = `📷 ${who} が ${items.length} 点を借りました${
     sharedDue ? `（返却予定 ${formatDueLabel(sharedDue)}）` : ""
   }`;
-  const lines = items.map((item) => {
+  const lines = items.flatMap((item) => {
     const due = !sharedDue && item.due_date ? `（返却予定 ${formatDueLabel(item.due_date)}）` : "";
-    return `・${displayEquipment(item)}${due}`;
+    const line = `・${displayEquipment(item)}${due}`;
+    const note = noteLine(item.note, "  ");
+    return note === null ? [line] : [line, note];
   });
   return [header, ...lines].join("\n");
 }
 
-export type ReservedItem = { id: string; name: string; start_date: string; end_date: string };
+export type ReservedItem = {
+  id: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  note: string | null;
+};
 
 // 期間の表示（曜日つき）。1 日だけなら 1 つの日付にまとめる。
 function periodLabel(start: string, end: string): string {
   return start === end ? formatDueLabel(start) : `${formatDueLabel(start)}〜${formatDueLabel(end)}`;
 }
 
-// 純粋関数。予約の通知文。備考は載せない。
-// 1 点: 「🗓️ @A が CAM01（α7 III）を予約しました（12/12(金)〜12/14(日)）」
+// 純粋関数。予約の通知文。備考がある機材だけ「備考: …」の行を付ける（貸出と同じ書式）。
+// 1 点: 「🗓️ @A が CAM01（α7 III）を予約しました（12/12(金)〜12/14(日)）」（備考があれば次の行）
 // 複数: 1 通にまとめ、期間が全部同じなら見出しに、違うなら行ごとに期間を付ける。
 export function buildReservationMessage(
   member: { name: string; discord_id: string | null },
@@ -71,7 +88,8 @@ export function buildReservationMessage(
 
   if (items.length === 1) {
     const [item] = items;
-    return `🗓️ ${who} が ${displayEquipment(item)}を予約しました（${periodLabel(item.start_date, item.end_date)}）`;
+    const head = `🗓️ ${who} が ${displayEquipment(item)}を予約しました（${periodLabel(item.start_date, item.end_date)}）`;
+    return [head, noteLine(item.note)].filter((line) => line !== null).join("\n");
   }
 
   const [first] = items;
@@ -79,20 +97,23 @@ export function buildReservationMessage(
   const header = `🗓️ ${who} が ${items.length} 点を予約しました${
     shared ? `（${periodLabel(first.start_date, first.end_date)}）` : ""
   }`;
-  const lines = items.map((item) => {
+  const lines = items.flatMap((item) => {
     const period = shared ? "" : `（${periodLabel(item.start_date, item.end_date)}）`;
-    return `・${displayEquipment(item)}${period}`;
+    const line = `・${displayEquipment(item)}${period}`;
+    const note = noteLine(item.note, "  ");
+    return note === null ? [line] : [line, note];
   });
   return [header, ...lines].join("\n");
 }
 
-// 純粋関数。予約から受け取った貸出の通知文（貸出と同じく返却予定日を付ける）。
+// 純粋関数。予約から受け取った貸出の通知文（貸出と同じく返却予定日を付け、備考があれば次の行に載せる）。
 export function buildPickupMessage(
   member: { name: string; discord_id: string | null },
   item: BorrowedItem,
 ): string {
   const due = item.due_date ? `（返却予定 ${formatDueLabel(item.due_date)}）` : "";
-  return `📷 ${displayMember(member)} が予約していた ${displayEquipment(item)}を借りました${due}`;
+  const head = `📷 ${displayMember(member)} が予約していた ${displayEquipment(item)}を借りました${due}`;
+  return [head, noteLine(item.note)].filter((line) => line !== null).join("\n");
 }
 
 // 純粋関数。予約の取り消しの通知文。取り消したのが予約者本人でないときは管理者を付ける。
