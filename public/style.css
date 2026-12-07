@@ -253,9 +253,14 @@ main {
   width: 100%;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
   max-width: var(--content-max);
   margin: 0 auto;
   padding: var(--sp-2) var(--sp-4) var(--sp-12);
+}
+
+main::-webkit-scrollbar {
+  display: none;
 }
 
 .guest {
@@ -1257,11 +1262,16 @@ body.has-selection main {
   padding: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none;
   background: var(--paper);
   color: var(--text);
   border: 0;
   border-radius: var(--r-paper) var(--r-paper) 0 0;
   box-shadow: var(--shadow-paper);
+}
+
+.sheet::-webkit-scrollbar {
+  display: none;
 }
 
 .sheet::backdrop {
