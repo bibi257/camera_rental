@@ -566,6 +566,17 @@
     var facts = make("dl", "facts");
     addFact(facts, "ID", item.id);
     addFact(facts, "種類", item.category);
+    if (item.reference_url) {
+      // 参照ページは新しいタブで開く（rel で遷移元の参照を切る）
+      var ref = make("a", "", "参照ページ ↗");
+      ref.href = item.reference_url;
+      ref.target = "_blank";
+      ref.rel = "noopener noreferrer";
+      facts.appendChild(make("dt", "", "参照"));
+      var refValue = make("dd");
+      refValue.appendChild(ref);
+      facts.appendChild(refValue);
+    }
     body.appendChild(facts);
 
     if (item.status === "lent" || item.status === "overdue") {

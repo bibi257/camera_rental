@@ -9,6 +9,7 @@ import {
   readBodyLimited,
   sniffImageType,
 } from "../lib/equipment-image";
+import { REFERENCE_URL_ERROR, REFERENCE_URL_INVALID, parseReferenceUrl } from "../lib/reference-url";
 import { FALLBACK_CATEGORY, ensureCategory, ensureCategoryStatement, listCategories } from "../lib/categories";
 import { notifyReturn, parseId, sendInBackground } from "./loans";
 import type { AppEnv } from "../types";
@@ -27,6 +28,7 @@ type EquipmentRow = {
   category: string;
   condition: string;
   note: string | null;
+  reference_url: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -104,14 +106,15 @@ async function insertEquipment(
   name: string,
   category: string,
   note: string | null,
+  referenceUrl: string | null,
 ): Promise<EquipmentRow | null> {
   const row = await db
     .prepare(
-      `INSERT INTO equipment (id, name, category, condition, note)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO equipment (id, name, category, condition, note, reference_url)
+       VALUES (?, ?, ?, ?, ?, ?)
        RETURNING ${EQUIPMENT_COLUMNS}`,
     )
-    .bind(id, name, category, "available", note)
+    .bind(id, name, category, "available", note, referenceUrl)
     .first<EquipmentRow>();
   // 新しい種類名なら、種類の台帳の末尾に加える。
   if (row) await ensureCategory(db, category);
@@ -119,7 +122,7 @@ async function insertEquipment(
 }
 
 // 機材の応答に含める列（保管場所 location は画面と API から外した）。
-const EQUIPMENT_COLUMNS = "id, name, category, condition, note, created_at, updated_at";
+const EQUIPMENT_COLUMNS = "id, name, category, condition, note, reference_url, created_at, updated_at";
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -476,6 +479,8 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
   if (category === null) return c.json({ error: "種類を入力してください。" }, 400);
   const note = optionalText(body.note);
   if (note === INVALID) return c.json({ error: "備考は文字列で指定してください" }, 400);
+  const referenceUrl = parseReferenceUrl(body.reference_url);
+  if (referenceUrl === REFERENCE_URL_INVALID) return c.json({ error: REFERENCE_URL_ERROR }, 400);
 
   if (explicitId !== null) {
     const id = explicitId as string;
@@ -485,7 +490,7 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
     if (existing) return c.json({ error: "この機材 ID はすでに登録されています" }, 409);
 
     try {
-      const row = await insertEquipment(c.env.DB, id, name, category, note);
+      const row = await insertEquipment(c.env.DB, id, name, category, note, referenceUrl);
       if (!row) return c.json({ error: "サーバーエラーが発生しました" }, 500);
       return c.json(row, 201);
     } catch (err) {
@@ -503,7 +508,7 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
   for (let attempt = 0; attempt < AUTO_ID_ATTEMPTS; attempt++) {
     const id = `${prefix}${String(next).padStart(3, "0")}`;
     try {
-      const row = await insertEquipment(c.env.DB, id, name, category, note);
+      const row = await insertEquipment(c.env.DB, id, name, category, note, referenceUrl);
       if (!row) return c.json({ error: "サーバーエラーが発生しました" }, 500);
       return c.json(row, 201);
     } catch (err) {
@@ -552,6 +557,12 @@ adminRoutes.patch("/api/admin/equipment/:id", requireAdmin, async (c) => {
     if (note === INVALID) return c.json({ error: "備考は文字列で指定してください" }, 400);
     sets.push("note = ?");
     values.push(note);
+  }
+  if ("reference_url" in body) {
+    const referenceUrl = parseReferenceUrl(body.reference_url);
+    if (referenceUrl === REFERENCE_URL_INVALID) return c.json({ error: REFERENCE_URL_ERROR }, 400);
+    sets.push("reference_url = ?");
+    values.push(referenceUrl);
   }
   if (sets.length === 0) return c.json({ error: "変更する項目を指定してください" }, 400);
 
