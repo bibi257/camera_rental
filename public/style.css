@@ -581,6 +581,17 @@ main::-webkit-scrollbar {
   line-height: 1.45;
 }
 
+/* 一時的な機材の印（名前の横。点線の枠で通常の機材と区別する） */
+.badge-temp {
+  margin-left: var(--sp-2);
+  vertical-align: middle;
+  border-style: dotted;
+}
+
+.temp-add {
+  margin-top: var(--sp-2);
+}
+
 .facts {
   display: grid;
   grid-template-columns: max-content 1fr;

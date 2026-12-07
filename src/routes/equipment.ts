@@ -1,8 +1,15 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth";
 import { jstToday } from "../lib/dates";
-import { listCategories } from "../lib/categories";
+import { FALLBACK_CATEGORY, listCategories } from "../lib/categories";
 import { blobToArrayBuffer } from "../lib/equipment-image";
+import {
+  INVALID,
+  insertEquipmentAutoId,
+  optionalText,
+  readObject,
+  requiredText,
+} from "../lib/equipment-create";
 import type { AppEnv } from "../types";
 
 type EquipmentRow = {
@@ -13,6 +20,10 @@ type EquipmentRow = {
   note: string | null;
   // 参照URL（未設定は NULL）。
   reference_url: string | null;
+  // 一時的な機材（部員が作成）なら 1。通常の機材は 0。
+  temporary: number;
+  // 作成した部員の members.id。通常の機材は NULL。
+  created_by: number | null;
   // 画像があれば 1、なければ 0（SQLite の真偽値）。画像本体は含めない。
   has_image: number;
   // ログイン中の部員がこの機材（または種類）を貸出禁止されていれば 1。
@@ -62,6 +73,7 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
   // 次の予約は機材ごとに 1 件（今日以降に終わる有効な予約の中で最も早いもの）を相関サブクエリで取る。
   const { results } = await c.env.DB.prepare(
     `SELECT e.id, e.name, e.category, e.condition, e.note, e.reference_url,
+            e.temporary, e.created_by,
             (e.image_data IS NOT NULL) AS has_image,
             EXISTS (SELECT 1 FROM member_bans b
                     WHERE b.member_id = ? AND (b.equipment_id = e.id OR b.category = e.category)) AS restricted,
@@ -95,6 +107,7 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
         loan_note,
         has_image,
         restricted,
+        temporary,
         next_member_id,
         next_start_date,
         next_end_date,
@@ -107,6 +120,7 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
           ...item,
           has_image: has_image === 1,
           restricted: restricted === 1,
+          temporary: temporary === 1,
           status: equipmentStatus(item.condition, loan_id !== null, due_date, today, reservedNow),
           due_date,
           loan_id,
@@ -154,4 +168,83 @@ equipmentRoutes.get("/api/equipment/:id/image", requireAuth, async (c) => {
 // 種類の一覧（台帳の並び順。台帳にない種類は末尾に名前順で足す）。
 equipmentRoutes.get("/api/categories", requireAuth, async (c) => {
   return c.json(await listCategories(c.env.DB));
+});
+
+// 部員が一時的な機材を作る。種類は「その他」に固定（入力では変えられない）。
+// 名前・備考の検証と ID の自動割り当ては管理画面の機材追加と同じ処理を使う。
+equipmentRoutes.post("/api/equipment/temporary", requireAuth, async (c) => {
+  const me = c.get("member");
+  const body = await readObject(c);
+  if (!body) return c.json({ error: "リクエストの形式が正しくありません" }, 400);
+
+  const name = requiredText(body.name);
+  if (name === null) return c.json({ error: "名前を入力してください。" }, 400);
+  const note = optionalText(body.note);
+  if (note === INVALID) return c.json({ error: "備考は文字列で指定してください" }, 400);
+
+  const row = await insertEquipmentAutoId(c.env.DB, {
+    name,
+    category: FALLBACK_CATEGORY,
+    note,
+    referenceUrl: null,
+    temporary: true,
+    createdBy: me.id,
+  });
+  if (!row) {
+    return c.json(
+      { error: "機材 ID を自動で割り当てられませんでした。もう一度お試しください。" },
+      409,
+    );
+  }
+  return c.json(row, 201);
+});
+
+// 部員が作った一時的な機材を削除する。削除できるのは作成者本人と管理者だけ。
+// 貸出中・有効な予約がある機材は削除できない。貸出・予約の履歴（外部キー）が残る機材も消せないので 409。
+// 通常の機材（temporary = 0）はこの API では消せない（404）。
+equipmentRoutes.delete("/api/equipment/temporary/:id", requireAuth, async (c) => {
+  const me = c.get("member");
+  const id = c.req.param("id");
+  const today = jstToday();
+
+  const target = await c.env.DB.prepare("SELECT temporary, created_by FROM equipment WHERE id = ?")
+    .bind(id)
+    .first<{ temporary: number; created_by: number | null }>();
+  if (!target || target.temporary !== 1) {
+    return c.json({ error: "一時的な機材が見つかりません" }, 404);
+  }
+  if (me.is_admin !== 1 && target.created_by !== me.id) {
+    return c.json({ error: "削除できるのは作成した部員と管理者だけです" }, 403);
+  }
+
+  const state = await c.env.DB.prepare(
+    `SELECT
+       EXISTS (SELECT 1 FROM loans WHERE equipment_id = ? AND returned_at IS NULL) AS lent,
+       EXISTS (SELECT 1 FROM reservations WHERE equipment_id = ? AND status = 'active' AND end_date >= ?) AS reserved,
+       EXISTS (SELECT 1 FROM loans WHERE equipment_id = ?)
+         OR EXISTS (SELECT 1 FROM reservations WHERE equipment_id = ?) AS has_history`,
+  )
+    .bind(id, id, today, id, id)
+    .first<{ lent: number; reserved: number; has_history: number }>();
+  if (state?.lent === 1) return c.json({ error: "貸出中の機材は削除できません" }, 409);
+  if (state?.reserved === 1) return c.json({ error: "予約がある機材は削除できません" }, 409);
+  if (state?.has_history === 1) {
+    return c.json({ error: "貸出・予約の履歴がある機材は削除できません" }, 409);
+  }
+
+  // 禁止設定を消してから機材を消す（一括で実行。D1 の batch は全部成功か全部取り消し）。
+  // 両方の文に「貸出・予約がないこと」を条件として付け、確認と削除の間に新しい貸出が入っても消さないようにする。
+  const unused = `NOT EXISTS (SELECT 1 FROM loans WHERE equipment_id = ?)
+         AND NOT EXISTS (SELECT 1 FROM reservations WHERE equipment_id = ?)`;
+  const [, deleted] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `DELETE FROM member_bans WHERE equipment_id = ?
+         AND EXISTS (SELECT 1 FROM equipment WHERE id = ? AND temporary = 1 AND ${unused})`,
+    ).bind(id, id, id, id),
+    c.env.DB.prepare(`DELETE FROM equipment WHERE id = ? AND temporary = 1 AND ${unused}`).bind(id, id, id),
+  ]);
+  if (deleted.meta.changes === 0) {
+    return c.json({ error: "状態が変わったため削除できませんでした。もう一度お試しください。" }, 409);
+  }
+  return c.json({ ok: true });
 });
