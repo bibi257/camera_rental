@@ -21,7 +21,8 @@ import {
   readObject,
   requiredText,
 } from "../lib/equipment-create";
-import { notifyReturn, parseId, sendInBackground } from "./loans";
+import { buildReturnNotice, parseId, sendInBackground, sendReturnNotice } from "./loans";
+import { purgeReturnedTemporary } from "../lib/temporary-equipment";
 import type { AppEnv } from "../types";
 
 // 管理 API。すべて requireAdmin を前置する。
@@ -366,8 +367,11 @@ adminRoutes.post("/api/admin/loans/:id/return", requireAdmin, async (c) => {
     .first<LoanRow>();
   if (!returned) return c.json({ error: "すでに返却済みです" }, 409);
 
-  // 通知の主語は借りていた人（loans.ts の本人返却と同じ形）。
-  sendInBackground(c, notifyReturn(c, returned.id));
+  // 通知の主語は借りていた人（loans.ts の本人返却と同じ形）。文は機材を消す前に作る。
+  const notice = await buildReturnNotice(c.env.DB, returned.id);
+  sendInBackground(c, sendReturnNotice(c.env, notice));
+  // 一時的な機材なら自動で消す（loans.ts の本人返却と同じ）。失敗しても返却は成功。
+  await purgeReturnedTemporary(c.env.DB, returned.equipment_id, jstToday());
   return c.json(returned);
 });
 
