@@ -71,7 +71,7 @@ function parseDueDate(value: unknown, today: string): Parsed<string> {
   if (!isValidDate(value)) {
     return { ok: false, error: "返却日は YYYY-MM-DD 形式の実在する日付で指定してください" };
   }
-  if (value < today) return { ok: false, error: "返却日は今日以降にしてください" };
+  if (value < today) return { ok: false, error: "返却日は今日以降で選んでください。" };
   if (value > addDays(today, MAX_DUE_DAYS_AHEAD)) {
     return { ok: false, error: `返却日は今日から ${MAX_DUE_DAYS_AHEAD} 日以内にしてください` };
   }
@@ -109,7 +109,7 @@ async function firstConflictingReservationStart(
 function reservedDetail(start: string, today: string): { message: string; latest_due_date: string | null } {
   const latest = addDays(start, -1);
   if (latest < today) {
-    return { message: "予約の受け取り待ちがあるため、今日からは貸し出せません", latest_due_date: null };
+    return { message: "予約の受け取り待ちがあるため、今日からは借りられません", latest_due_date: null };
   }
   return {
     message: `${formatDueLabel(start)} から予約があります。返却日を ${formatDueLabel(latest)} までにしてください`,
@@ -140,7 +140,7 @@ async function diagnoseLoan(
     return { equipment_id: equipmentId, reason: "banned", message: BANNED_MESSAGE };
   }
   if (equipment.condition === "retired") {
-    return { equipment_id: equipmentId, reason: "unavailable", message: "この機材は貸出できません" };
+    return { equipment_id: equipmentId, reason: "unavailable", message: "この機材は貸し出しできません" };
   }
   if (equipment.condition === "repair") {
     return { equipment_id: equipmentId, reason: "unavailable", message: "修理中のため借りられません" };
@@ -196,7 +196,7 @@ async function insertLoans(
       failures: inputs.map((input) => ({
         equipment_id: input.equipmentId,
         reason: "changed",
-        message: "ほかの操作と重なったため借りられませんでした。もう一度お試しください",
+        message: "ほかの操作と重なったため借りられませんでした。もう一度お試しください。",
       })),
     };
   }
@@ -243,7 +243,7 @@ loanRoutes.post("/api/loans", requireAuth, async (c) => {
     const result = await insertLoans(c.env.DB, me.id, parsed.value, today);
     if (!result.ok) {
       return c.json(
-        { error: "借りられない機材があります。何も貸出していません", failures: result.failures },
+        { error: "借りられない機材があります。まだ何も借りていません。", failures: result.failures },
         409,
       );
     }
