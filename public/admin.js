@@ -1085,7 +1085,47 @@
     return Promise.all([loadLoans(), loadEquipment(), loadMembers(), loadCategories()]);
   }
 
+  // ---------- セクションの開閉 ----------
+  // 開閉の状態は localStorage に保存する（既定は開いた状態）。保存できない環境では、その場の開閉だけ動く。
+  var SECTION_KEY_PREFIX = "admin-section:";
+
+  function readSectionOpen(key) {
+    try {
+      return localStorage.getItem(SECTION_KEY_PREFIX + key) !== "closed";
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function writeSectionOpen(key, open) {
+    try {
+      localStorage.setItem(SECTION_KEY_PREFIX + key, open ? "open" : "closed");
+    } catch (e) {
+      // 保存できなくても、画面の開閉は続けて動かす
+    }
+  }
+
+  function applySectionOpen(btn, body, open) {
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    body.hidden = !open;
+  }
+
+  function setupSectionToggles() {
+    Array.prototype.forEach.call(document.querySelectorAll(".section-toggle"), function (btn) {
+      var body = $(btn.getAttribute("aria-controls"));
+      if (!body) return;
+      var key = btn.dataset.section;
+      applySectionOpen(btn, body, readSectionOpen(key));
+      btn.addEventListener("click", function () {
+        var open = btn.getAttribute("aria-expanded") !== "true";
+        applySectionOpen(btn, body, open);
+        writeSectionOpen(key, open);
+      });
+    });
+  }
+
   function init() {
+    setupSectionToggles();
     el.boot = $("boot");
     el.guest = $("view-guest");
     el.guestMessage = $("guest-message");

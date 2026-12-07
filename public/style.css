@@ -310,6 +310,34 @@ main::-webkit-scrollbar {
   border-top: 1.5px dotted var(--rule-dotted);
 }
 
+/* 見出しの行：見出しの横に開閉ボタン（.block-title の余白は行の側でそろえる） */
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.block-head .block-title {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.section-toggle {
+  flex-shrink: 0;
+}
+
+/* 開閉ボタンの文言：開いているときは「閉じる」、閉じているときは「開く」 */
+.section-toggle .when-closed,
+.section-toggle[aria-expanded="false"] .when-open {
+  display: none;
+}
+
+.section-toggle[aria-expanded="false"] .when-closed {
+  display: inline;
+}
+
 .status-text {
   margin: 0 0 var(--sp-3);
   font-size: var(--fs-sm);
