@@ -46,7 +46,10 @@
     // 部員の「借りられない機材」の選択肢に使う
     equipmentItems: null,
     categories: null,
-    members: null
+    members: null,
+    // 削除の確認シートで選んでいる機材（{ id, name }）と、開いたボタン（閉じたあとフォーカスを戻す）
+    deleteTarget: null,
+    deleteOpener: null
   };
   var toastTimer = null;
 
@@ -196,6 +199,7 @@
     }).then(function () {
       state.busy = false;
       setBusy(false);
+      if (opts.always) opts.always();
     });
   }
 
@@ -413,14 +417,23 @@
     save.setAttribute("aria-label", item.name + "の変更を保存する");
     form.appendChild(save);
 
+    // 削除は確認シートを経由する（通常・一時的のどちらも）。フォームの下部に置く
+    var removeEquipment = make("button", "btn btn-danger", "この機材を削除");
+    removeEquipment.type = "button";
+    removeEquipment.dataset.action = "open-delete-equipment";
+    removeEquipment.dataset.equipmentId = item.id;
+    removeEquipment.dataset.name = item.name;
+    removeEquipment.setAttribute("aria-label", item.name + "を削除する");
+    form.appendChild(removeEquipment);
+
     details.appendChild(form);
     li.appendChild(details);
 
-    // 一時的な機材は管理者が削除できる（貸出・予約の履歴も一緒に消える。確認してから DELETE する）
+    // 一時的な機材は一覧側からも削除できる（同じ確認シートを使う）
     if (item.temporary) {
       var del = make("button", "btn btn-ghost", "削除");
       del.type = "button";
-      del.dataset.action = "delete-temp-equipment";
+      del.dataset.action = "open-delete-equipment";
       del.dataset.equipmentId = item.id;
       del.dataset.name = item.name;
       del.setAttribute("aria-label", item.name + "を削除");
@@ -794,15 +807,52 @@
         success: "「" + btn.dataset.name + "」の画像を削除しました。",
         reload: loadEquipment
       });
-    } else if (btn.dataset.action === "delete-temp-equipment") {
-      if (!window.confirm("「" + btn.dataset.name + "」を削除します。貸出・予約の履歴も消えます。よろしいですか？")) return;
-      runAction({
-        method: "DELETE",
-        path: "/api/equipment/temporary/" + encodeURIComponent(btn.dataset.equipmentId),
-        success: "「" + btn.dataset.name + "」を削除しました。",
-        reload: loadEquipment
-      });
+    } else if (btn.dataset.action === "open-delete-equipment") {
+      openDeleteSheet(btn);
     }
+  }
+
+  // ---------- 機材の削除（確認シート） ----------
+
+  function openDeleteSheet(btn) {
+    if (state.busy) return showToast("処理中です。終わってからもう一度押してください。", "error");
+    state.deleteTarget = { id: btn.dataset.equipmentId, name: btn.dataset.name };
+    state.deleteOpener = btn;
+    el.deleteTarget.textContent = btn.dataset.name + "（ID: " + btn.dataset.equipmentId + "）";
+    el.deleteConfirm.disabled = false;
+    el.deleteSheet.showModal();
+    el.deleteCancel.focus();
+  }
+
+  // 確定：シートを閉じて DELETE する。成功なら編集欄も閉じて一覧を読み直す。失敗（409 など）の理由はトーストで出す
+  function submitDelete() {
+    var target = state.deleteTarget;
+    if (!target) return;
+    if (state.busy) return showToast("処理中です。終わってからもう一度押してください。", "error");
+    el.deleteConfirm.disabled = true;
+    runAction({
+      method: "DELETE",
+      path: "/api/admin/equipment/" + encodeURIComponent(target.id),
+      success: "「" + target.name + "」を削除しました。",
+      onSuccess: function () {
+        delete state.openEditors[target.id];
+      },
+      always: closeDeleteSheet,
+      reload: loadEquipment
+    });
+  }
+
+  function closeDeleteSheet() {
+    if (el.deleteSheet.open) el.deleteSheet.close();
+  }
+
+  function onDeleteSheetClosed() {
+    var opener = state.deleteOpener;
+    state.deleteOpener = null;
+    state.deleteTarget = null;
+    el.deleteConfirm.disabled = false;
+    // 開いたボタンが残っていればフォーカスを戻す（削除されて消えていたら何もしない）
+    if (opener && document.body.contains(opener)) opener.focus();
   }
 
   // ---------- 部員管理 ----------
@@ -1173,6 +1223,10 @@
     el.membersStatus = $("members-status");
     el.membersList = $("members-list");
     el.memberForm = $("member-form");
+    el.deleteSheet = $("delete-sheet");
+    el.deleteTarget = $("delete-target");
+    el.deleteCancel = $("delete-cancel-btn");
+    el.deleteConfirm = $("delete-confirm-btn");
 
     el.loansList.addEventListener("click", onLoansClick);
     el.membersList.addEventListener("click", onMembersClick);
@@ -1185,6 +1239,15 @@
     el.equipmentList.addEventListener("submit", onEquipmentSave);
     el.equipmentList.addEventListener("click", onEquipmentClick);
     el.equipmentList.addEventListener("change", onImageChange);
+    el.deleteSheet.addEventListener("close", onDeleteSheetClosed);
+    // 送信中は Esc でも閉じさせない（応答が返ってから閉じる）
+    el.deleteSheet.addEventListener("cancel", function (e) {
+      if (state.busy) e.preventDefault();
+    });
+    el.deleteCancel.addEventListener("click", function () {
+      if (!state.busy) el.deleteSheet.close();
+    });
+    el.deleteConfirm.addEventListener("click", submitDelete);
 
     api("/api/me").then(function (me) {
       state.me = me;

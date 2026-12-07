@@ -171,5 +171,19 @@
       </section>
     </div>
   </main>
+
+  <dialog id="delete-sheet" class="sheet" aria-labelledby="delete-sheet-title">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="delete-sheet-title" class="sheet-title" tabindex="-1">機材を削除</h2>
+      </div>
+      <p id="delete-target" class="sheet-label"></p>
+      <p class="sheet-warn">貸出・予約の履歴も一緒に消えます。元に戻せません。</p>
+      <div class="sheet-buttons">
+        <button id="delete-cancel-btn" type="button" class="btn btn-ghost">キャンセル</button>
+        <button id="delete-confirm-btn" type="button" class="btn btn-danger">削除する</button>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>
