@@ -6,6 +6,7 @@ import { blobToArrayBuffer } from "../lib/equipment-image";
 import {
   INVALID,
   insertEquipmentAutoId,
+  lengthError,
   optionalText,
   readObject,
   requiredText,
@@ -62,6 +63,9 @@ export function equipmentStatus(
 }
 
 export const equipmentRoutes = new Hono<AppEnv>();
+
+// 部員 1 人が同時に持てる一時的な機材の数（管理者は対象外）。
+const TEMPORARY_PER_MEMBER_MAX = 10;
 
 // 機材一覧（id 順）。?category= で種類を絞り込む。
 equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
@@ -182,6 +186,25 @@ equipmentRoutes.post("/api/equipment/temporary", requireAuth, async (c) => {
   if (name === null) return c.json({ error: "名前を入力してください。" }, 400);
   const note = optionalText(body.note);
   if (note === INVALID) return c.json({ error: "備考は文字列で指定してください" }, 400);
+  const tooLongMessage = lengthError({ name, note });
+  if (tooLongMessage) return c.json({ error: tooLongMessage }, 400);
+
+  // 部員 1 人が持てる一時的な機材の数を制限する（返却で自動的に消えるので、通常は数件で足りる）。管理者は対象外。
+  if (me.is_admin !== 1) {
+    const owned = await c.env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM equipment WHERE temporary = 1 AND created_by = ?",
+    )
+      .bind(me.id)
+      .first<{ n: number }>();
+    if ((owned?.n ?? 0) >= TEMPORARY_PER_MEMBER_MAX) {
+      return c.json(
+        {
+          error: `一時的な機材は 1 人 ${TEMPORARY_PER_MEMBER_MAX} 点までです。使わないものを削除してから追加してください。`,
+        },
+        409,
+      );
+    }
+  }
 
   const row = await insertEquipmentAutoId(c.env.DB, {
     name,

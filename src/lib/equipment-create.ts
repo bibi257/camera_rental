@@ -32,6 +32,36 @@ export function optionalText(value: unknown): string | null | typeof INVALID {
   return trimmed === "" ? null : trimmed;
 }
 
+// 機材の名前・種類・備考の最大字数（絵文字なども 1 字と数える）。
+// 一時的な機材は部員なら誰でも作れるため、極端に長い文字列で一覧や通知を壊されないようにする。
+export const EQUIPMENT_NAME_MAX = 100;
+export const EQUIPMENT_CATEGORY_MAX = 50;
+export const EQUIPMENT_NOTE_MAX = 500;
+
+// 字数（コードポイント数）が max を超えるか。
+export function tooLong(text: string, max: number): boolean {
+  return Array.from(text).length > max;
+}
+
+// 名前・種類・備考の字数を確認し、超えていれば利用者向けのエラー文を返す。問題なければ null。
+// 送られなかった項目は undefined で渡す。
+export function lengthError(fields: {
+  name?: string | null;
+  category?: string | null;
+  note?: string | null;
+}): string | null {
+  if (fields.name && tooLong(fields.name, EQUIPMENT_NAME_MAX)) {
+    return `名前は ${EQUIPMENT_NAME_MAX} 字以内で入力してください`;
+  }
+  if (fields.category && tooLong(fields.category, EQUIPMENT_CATEGORY_MAX)) {
+    return `種類は ${EQUIPMENT_CATEGORY_MAX} 字以内で入力してください`;
+  }
+  if (fields.note && tooLong(fields.note, EQUIPMENT_NOTE_MAX)) {
+    return `備考は ${EQUIPMENT_NOTE_MAX} 字以内で入力してください`;
+  }
+  return null;
+}
+
 export type EquipmentRow = {
   id: string;
   name: string;

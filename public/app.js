@@ -173,6 +173,16 @@
     return !!e && e.status === 401;
   }
 
+  // 読み込み（GET）の失敗のうち、アカウント自体が使えないもの。401 はセッション切れ、
+  // 403 は一時停止・削除（理由はサーバーの文面）。ログイン画面に出す文面を返し、それ以外は null。
+  // 403 は操作（返却など）では「他人の貸出」などの意味にもなるので、読み込みの失敗にだけ使う。
+  function accountErrorMessage(e) {
+    if (!e) return null;
+    if (e.status === 401) return SESSION_EXPIRED;
+    if (e.status === 403) return e.userMessage || SESSION_EXPIRED;
+    return null;
+  }
+
   function setStatus(node, text) {
     node.textContent = text || "";
     node.hidden = !text;
@@ -299,7 +309,7 @@
       state.categoriesLoaded = true;
       renderChips(Array.isArray(cats) ? cats : []);
     }, function (e) {
-      if (isAuthError(e)) return showGuest(SESSION_EXPIRED);
+      if (accountErrorMessage(e)) return showGuest(accountErrorMessage(e));
       renderChips([]);
       showToast("種類の一覧を読み込めませんでした。" + LOAD_ERROR_SUFFIX, "error");
     });
@@ -318,7 +328,7 @@
       renderList();
     }, function (e) {
       if (seq !== state.listSeq) return;
-      if (isAuthError(e)) return showGuest(SESSION_EXPIRED);
+      if (accountErrorMessage(e)) return showGuest(accountErrorMessage(e));
       state.items = null;
       el.list.textContent = "";
       el.list.hidden = true;
@@ -337,7 +347,7 @@
       renderMine();
       if (state.items) renderList();
     }, function (e) {
-      if (isAuthError(e)) return showGuest(SESSION_EXPIRED);
+      if (accountErrorMessage(e)) return showGuest(accountErrorMessage(e));
       el.mineList.textContent = "";
       el.mineList.hidden = true;
       setStatus(el.mineStatus, "貸出中の機材を読み込めませんでした。" + LOAD_ERROR_SUFFIX);
@@ -350,7 +360,7 @@
       state.reservations = Array.isArray(rows) ? rows : [];
       renderReservations();
     }, function (e) {
-      if (isAuthError(e)) return showGuest(SESSION_EXPIRED);
+      if (accountErrorMessage(e)) return showGuest(accountErrorMessage(e));
       el.resList.textContent = "";
       el.resList.hidden = true;
       setStatus(el.resStatus, "予約を読み込めませんでした。" + LOAD_ERROR_SUFFIX);
@@ -1490,6 +1500,8 @@
       showApp(me);
     }, function (e) {
       if (isAuthError(e)) return showGuest("");
+      // 一時停止・削除されたアカウント（403）は、理由を出してログイン画面にする
+      if (e && e.status === 403) return showGuest(accountErrorMessage(e));
       showApp(null);
       showToast("ログイン状態を確認できませんでした。" + LOAD_ERROR_SUFFIX, "error");
     });
