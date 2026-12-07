@@ -1363,6 +1363,43 @@ body.has-selection main {
   font-weight: var(--fw-bold);
 }
 
+.sheet-warn {
+  color: var(--danger);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-bold);
+}
+
+.sheet-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
+/* 削除の確定（危険色）。確認シートの中では塗る */
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--paper);
+  font-weight: var(--fw-bold);
+}
+
+.btn-danger:hover {
+  background: color-mix(in srgb, var(--danger) 85%, #000);
+  border-color: color-mix(in srgb, var(--danger) 85%, #000);
+}
+
+/* 一覧・編集欄の中では枠と文字だけ危険色（.stack .btn-primary と同じ考え方） */
+.stack .btn-danger {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.stack .btn-danger:hover {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+
 .sheet-field {
   display: grid;
   gap: var(--sp-2);

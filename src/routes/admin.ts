@@ -22,7 +22,7 @@ import {
   requiredText,
 } from "../lib/equipment-create";
 import { buildReturnNotice, parseId, sendInBackground, sendReturnNotice } from "./loans";
-import { purgeReturnedTemporary } from "../lib/temporary-equipment";
+import { purgeEquipment, purgeReturnedTemporary } from "../lib/temporary-equipment";
 import type { AppEnv } from "../types";
 
 // 管理 API。すべて requireAdmin を前置する。
@@ -487,6 +487,32 @@ adminRoutes.patch("/api/admin/equipment/:id", requireAdmin, async (c) => {
   if ("category" in body) await ensureCategory(c.env.DB, row.category);
 
   return c.json(row);
+});
+
+// 機材の削除（通常・一時的のどちらも）。貸出中・有効な予約がある機材は 409。
+// 貸出・予約の履歴と貸出禁止は、機材より先に同じ batch で消す（purgeEquipment）。
+adminRoutes.delete("/api/admin/equipment/:id", requireAdmin, async (c) => {
+  const equipmentId = c.req.param("id");
+  const today = jstToday();
+
+  const state = await c.env.DB.prepare(
+    `SELECT
+       EXISTS (SELECT 1 FROM loans WHERE equipment_id = ? AND returned_at IS NULL) AS lent,
+       EXISTS (SELECT 1 FROM reservations WHERE equipment_id = ? AND status = 'active' AND end_date >= ?) AS reserved
+     FROM equipment WHERE id = ?`,
+  )
+    .bind(equipmentId, equipmentId, today, equipmentId)
+    .first<{ lent: number; reserved: number }>();
+  if (!state) return c.json({ error: "機材が見つかりません" }, 404);
+  if (state.lent === 1) return c.json({ error: "貸出中の機材は削除できません" }, 409);
+  if (state.reserved === 1) return c.json({ error: "予約がある機材は削除できません" }, 409);
+
+  // 確認と削除の間に貸出・予約が入っても、purge の各文の条件で消されない
+  const deleted = await purgeEquipment(c.env.DB, equipmentId, today, false);
+  if (!deleted) {
+    return c.json({ error: "状態が変わったため削除できませんでした。もう一度お試しください。" }, 409);
+  }
+  return c.json({ ok: true });
 });
 
 // 機材画像の登録・差し替え。ボディは画像の生バイナリ（Content-Type で形式を示す）。
