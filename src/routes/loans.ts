@@ -5,6 +5,7 @@ import { addDays, daysBetween, formatDueLabel, isValidDate, jstToday } from "../
 import { BANNED_MESSAGE, isBanned } from "../lib/bans";
 import { purgeReturnedTemporary } from "../lib/temporary-equipment";
 import { buildBorrowMessage, buildReturnMessage, notifyDiscord } from "../lib/webhook";
+import type { DiscordMessage } from "../lib/webhook";
 import type { AppEnv, Env, Member } from "../types";
 
 type LoanRow = {
@@ -370,7 +371,7 @@ loanRoutes.post("/api/loans/:id/return", requireAuth, async (c) => {
 });
 
 // 返却通知の文を作る（主語は借りていた人）。DB の読み取りに失敗しても通知だけが欠けるよう null を返す。
-export async function buildReturnNotice(db: D1Database, loanId: number): Promise<string | null> {
+export async function buildReturnNotice(db: D1Database, loanId: number): Promise<DiscordMessage | null> {
   try {
     const row = await db
       .prepare(
@@ -399,7 +400,7 @@ export async function buildReturnNotice(db: D1Database, loanId: number): Promise
 }
 
 // 作った返却通知を送る（応答の後に waitUntil で呼ぶ）。文が無ければ何もしない。
-export async function sendReturnNotice(env: Env, message: string | null): Promise<void> {
+export async function sendReturnNotice(env: Env, message: DiscordMessage | null): Promise<void> {
   if (message === null) return;
   await notifyDiscord(env, message);
 }
