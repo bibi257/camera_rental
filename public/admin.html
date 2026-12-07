@@ -48,14 +48,28 @@
 
     <div id="view-admin" hidden>
       <section class="block" aria-labelledby="loans-heading">
-        <h2 id="loans-heading" class="block-title">貸出中の機材</h2>
-        <p id="loans-status" class="status-text" hidden></p>
-        <ul id="loans-list" class="stack" hidden></ul>
+        <div class="block-head">
+          <h2 id="loans-heading" class="block-title">貸出中の機材</h2>
+          <button type="button" class="btn btn-ghost section-toggle" data-section="loans" aria-controls="loans-body" aria-expanded="true">
+            <span class="when-open">閉じる</span>
+            <span class="when-closed">開く</span>
+          </button>
+        </div>
+        <div id="loans-body" class="block-body">
+          <p id="loans-status" class="status-text" hidden></p>
+          <ul id="loans-list" class="stack" hidden></ul>
+        </div>
       </section>
 
       <section class="block" aria-labelledby="equipment-heading">
-        <h2 id="equipment-heading" class="block-title">機材管理</h2>
-
+        <div class="block-head">
+          <h2 id="equipment-heading" class="block-title">機材管理</h2>
+          <button type="button" class="btn btn-ghost section-toggle" data-section="equipment" aria-controls="equipment-body" aria-expanded="true">
+            <span class="when-open">閉じる</span>
+            <span class="when-closed">開く</span>
+          </button>
+        </div>
+        <div id="equipment-body" class="block-body">
         <details class="admin-details add-details">
           <summary class="btn btn-ghost">
             <span class="when-closed">機材を追加</span>
@@ -102,18 +116,33 @@
 
         <p id="equipment-status" class="status-text" hidden></p>
         <ul id="equipment-list" class="stack" hidden></ul>
+        </div>
       </section>
 
       <section class="block" aria-labelledby="categories-heading">
-        <h2 id="categories-heading" class="block-title">種類の管理</h2>
-        <p class="field-hint">利用者画面の種類の並び順です。削除すると、その種類の機材はすべて「その他」に移ります。</p>
-        <p id="categories-status" class="status-text" hidden></p>
-        <ul id="categories-list" class="stack" hidden></ul>
+        <div class="block-head">
+          <h2 id="categories-heading" class="block-title">種類の管理</h2>
+          <button type="button" class="btn btn-ghost section-toggle" data-section="categories" aria-controls="categories-body" aria-expanded="true">
+            <span class="when-open">閉じる</span>
+            <span class="when-closed">開く</span>
+          </button>
+        </div>
+        <div id="categories-body" class="block-body">
+          <p class="field-hint">利用者画面の種類の並び順です。削除すると、その種類の機材はすべて「その他」に移ります。</p>
+          <p id="categories-status" class="status-text" hidden></p>
+          <ul id="categories-list" class="stack" hidden></ul>
+        </div>
       </section>
 
       <section class="block" aria-labelledby="members-heading">
-        <h2 id="members-heading" class="block-title">部員管理</h2>
-
+        <div class="block-head">
+          <h2 id="members-heading" class="block-title">部員管理</h2>
+          <button type="button" class="btn btn-ghost section-toggle" data-section="members" aria-controls="members-body" aria-expanded="true">
+            <span class="when-open">閉じる</span>
+            <span class="when-closed">開く</span>
+          </button>
+        </div>
+        <div id="members-body" class="block-body">
         <details class="admin-details add-details">
           <summary class="btn btn-ghost">
             <span class="when-closed">部員を追加</span>
@@ -138,6 +167,7 @@
 
         <p id="members-status" class="status-text" hidden></p>
         <ul id="members-list" class="stack" hidden></ul>
+        </div>
       </section>
     </div>
   </main>
