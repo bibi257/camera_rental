@@ -78,8 +78,9 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
        LIMIT 1
      )
      LEFT JOIN members rm ON rm.id = nr.member_id
+     LEFT JOIN categories cat ON cat.name = e.category
      WHERE (? IS NULL OR e.category = ?)
-     ORDER BY e.id`,
+     ORDER BY (cat.sort_order IS NULL), cat.sort_order, e.category, e.id`,
   )
     .bind(me.id, today, category, category)
     .all<EquipmentRow>();
