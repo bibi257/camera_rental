@@ -1255,6 +1255,7 @@ body.has-selection main {
   max-height: 90dvh;
   margin: 0 auto;
   padding: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   background: var(--paper);
   color: var(--text);

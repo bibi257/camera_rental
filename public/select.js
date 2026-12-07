@@ -225,6 +225,17 @@
       else close(false);
     });
 
+    // label の文字部分などを押すと、label の働きで隠した select にクリックが転送される。
+    // そのとき標準のプルダウンが出ないよう止め、代わりに自作の一覧を開く（開いていたら閉じる）。
+    select.addEventListener("mousedown", function (e) {
+      e.preventDefault();
+    });
+    select.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (list.hidden) open();
+      else close(false);
+    });
+
     button.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -270,7 +281,7 @@
       if (!wrap.contains(e.relatedTarget)) close(false);
     });
 
-    var ui = { close: close, wrap: wrap };
+    var ui = { close: close, wrap: wrap, field: field };
     select._customSelect = ui;
     showValue();
   }
@@ -292,7 +303,11 @@
   }
 
   document.addEventListener("pointerdown", function (e) {
-    if (openUi && !openUi.wrap.contains(e.target)) openUi.close(false);
+    if (!openUi) return;
+    // 開いている select の label 内（文字部分など）は、後の click で開閉を決めるので閉じない
+    if (openUi.wrap.contains(e.target)) return;
+    if (openUi.field && openUi.field.contains(e.target)) return;
+    openUi.close(false);
   });
 
   new MutationObserver(function (records) {
