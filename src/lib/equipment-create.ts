@@ -68,18 +68,25 @@ export function idPrefixFor(category: string): string {
   return CATEGORY_PREFIX.get(category) ?? DEFAULT_ID_PREFIX;
 }
 
-// 接頭辞で始まる既存 ID の数値部分の最大値（なければ 0）。
-async function maxNumberWithPrefix(db: D1Database, prefix: string): Promise<number> {
+// 接頭辞で始まる既存 ID の数値部分の集合。
+async function usedNumbersWithPrefix(db: D1Database, prefix: string): Promise<Set<number>> {
   const { results } = await db
     .prepare("SELECT id FROM equipment WHERE substr(id, 1, ?) = ?")
     .bind(prefix.length, prefix)
     .all<{ id: string }>();
-  let max = 0;
+  const used = new Set<number>();
   for (const row of results) {
     const digits = /^\d+/.exec(row.id.slice(prefix.length));
-    if (digits) max = Math.max(max, Number(digits[0]));
+    if (digits) used.add(Number(digits[0]));
   }
-  return max;
+  return used;
+}
+
+// 使われていない一番小さい正の番号（EQ001 と EQ003 があれば 2）。
+function smallestUnused(used: Set<number>): number {
+  let n = 1;
+  while (used.has(n)) n += 1;
+  return n;
 }
 
 export function isUniqueViolation(err: unknown): boolean {
@@ -121,18 +128,20 @@ export async function insertEquipment(db: D1Database, id: string, input: NewEqui
   return row;
 }
 
-// ID を自動で割り当てて機材を 1 件作る。接頭辞付きの既存 ID の最大番号 + 1 から始め、
-// 競合したら番号を進めて再試行する。AUTO_ID_ATTEMPTS 回とも競合したら null。
+// ID を自動で割り当てて機材を 1 件作る。接頭辞付きの既存 ID で使われていない一番小さい番号を使う
+// （消えた番号は次の登録で再利用される）。競合したらその番号を使用済みにして再試行する。
+// AUTO_ID_ATTEMPTS 回とも競合したら null。
 export async function insertEquipmentAutoId(db: D1Database, input: NewEquipment): Promise<EquipmentRow | null> {
   const prefix = idPrefixFor(input.category);
-  let next = (await maxNumberWithPrefix(db, prefix)) + 1;
+  const used = await usedNumbersWithPrefix(db, prefix);
   for (let attempt = 0; attempt < AUTO_ID_ATTEMPTS; attempt++) {
+    const next = smallestUnused(used);
     const id = `${prefix}${String(next).padStart(3, "0")}`;
     try {
       return await insertEquipment(db, id, input);
     } catch (err) {
       if (!isUniqueViolation(err)) throw err;
-      next += 1;
+      used.add(next);
     }
   }
   return null;

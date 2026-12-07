@@ -415,6 +415,17 @@
 
     details.appendChild(form);
     li.appendChild(details);
+
+    // 一時的な機材は管理者が削除できる（貸出・予約の履歴も一緒に消える。確認してから DELETE する）
+    if (item.temporary) {
+      var del = make("button", "btn btn-ghost", "削除");
+      del.type = "button";
+      del.dataset.action = "delete-temp-equipment";
+      del.dataset.equipmentId = item.id;
+      del.dataset.name = item.name;
+      del.setAttribute("aria-label", item.name + "を削除");
+      li.appendChild(del);
+    }
     return li;
   }
 
@@ -773,15 +784,25 @@
   // 画像の削除ボタン（確認してから DELETE する）
   function onEquipmentClick(e) {
     var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
-    if (!btn || btn.disabled || btn.dataset.action !== "delete-image") return;
-    if (!window.confirm("「" + btn.dataset.name + "」の画像を削除します。よろしいですか？")) return;
+    if (!btn || btn.disabled) return;
 
-    runAction({
-      method: "DELETE",
-      path: "/api/admin/equipment/" + encodeURIComponent(btn.dataset.equipmentId) + "/image",
-      success: "「" + btn.dataset.name + "」の画像を削除しました。",
-      reload: loadEquipment
-    });
+    if (btn.dataset.action === "delete-image") {
+      if (!window.confirm("「" + btn.dataset.name + "」の画像を削除します。よろしいですか？")) return;
+      runAction({
+        method: "DELETE",
+        path: "/api/admin/equipment/" + encodeURIComponent(btn.dataset.equipmentId) + "/image",
+        success: "「" + btn.dataset.name + "」の画像を削除しました。",
+        reload: loadEquipment
+      });
+    } else if (btn.dataset.action === "delete-temp-equipment") {
+      if (!window.confirm("「" + btn.dataset.name + "」を削除します。貸出・予約の履歴も消えます。よろしいですか？")) return;
+      runAction({
+        method: "DELETE",
+        path: "/api/equipment/temporary/" + encodeURIComponent(btn.dataset.equipmentId),
+        success: "「" + btn.dataset.name + "」を削除しました。",
+        reload: loadEquipment
+      });
+    }
   }
 
   // ---------- 部員管理 ----------

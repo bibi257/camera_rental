@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth";
 import { addDays, daysBetween, formatDueLabel, isValidDate, jstToday } from "../lib/dates";
 import { BANNED_MESSAGE, isBanned } from "../lib/bans";
+import { purgeReturnedTemporary } from "../lib/temporary-equipment";
 import { buildBorrowMessage, buildReturnMessage, notifyDiscord } from "../lib/webhook";
 import type { AppEnv, Env, Member } from "../types";
 
@@ -360,21 +361,25 @@ loanRoutes.post("/api/loans/:id/return", requireAuth, async (c) => {
     .first<LoanRow>();
   if (!returned) return c.json({ error: "貸出が見つかりません" }, 404);
 
-  // 通知の主語は「借りていた人」（返却した人ではない）。名前は通知の中でだけ引く。
-  sendInBackground(c, notifyReturn(c, returned.id));
+  // 通知は機材を消す前に文を作る（機材名・ID を読むため）。送るのは応答の後。
+  const notice = await buildReturnNotice(c.env.DB, returned.id);
+  sendInBackground(c, sendReturnNotice(c.env, notice));
+  // 一時的な機材なら、返却で自動的に消す（有効な予約が残るなら消さない）。失敗しても返却は成功。
+  await purgeReturnedTemporary(c.env.DB, returned.equipment_id, jstToday());
   return c.json(returned);
 });
 
-// 返却通知の文を作って送る。DB の読み取りに失敗しても通知だけが欠けるよう、例外はここで握りつぶす。
-export async function notifyReturn(c: Context<AppEnv>, loanId: number): Promise<void> {
+// 返却通知の文を作る（主語は借りていた人）。DB の読み取りに失敗しても通知だけが欠けるよう null を返す。
+export async function buildReturnNotice(db: D1Database, loanId: number): Promise<string | null> {
   try {
-    const row = await c.env.DB.prepare(
-      `SELECT m.name AS member_name, m.discord_id AS discord_id, e.id AS equipment_id, e.name AS equipment_name
-       FROM loans l
-       JOIN members m ON m.id = l.member_id
-       JOIN equipment e ON e.id = l.equipment_id
-       WHERE l.id = ?`,
-    )
+    const row = await db
+      .prepare(
+        `SELECT m.name AS member_name, m.discord_id AS discord_id, e.id AS equipment_id, e.name AS equipment_name
+         FROM loans l
+         JOIN members m ON m.id = l.member_id
+         JOIN equipment e ON e.id = l.equipment_id
+         WHERE l.id = ?`,
+      )
       .bind(loanId)
       .first<{
         member_name: string;
@@ -382,15 +387,21 @@ export async function notifyReturn(c: Context<AppEnv>, loanId: number): Promise<
         equipment_id: string;
         equipment_name: string;
       }>();
-    if (!row) return;
-    const message = buildReturnMessage(
+    if (!row) return null;
+    return buildReturnMessage(
       { name: row.member_name, discord_id: row.discord_id },
       { id: row.equipment_id, name: row.equipment_name },
     );
-    await notifyDiscord(c.env, message);
   } catch {
     console.error("Discord 返却通知の準備に失敗しました");
+    return null;
   }
+}
+
+// 作った返却通知を送る（応答の後に waitUntil で呼ぶ）。文が無ければ何もしない。
+export async function sendReturnNotice(env: Env, message: string | null): Promise<void> {
+  if (message === null) return;
+  await notifyDiscord(env, message);
 }
 
 // 貸出の変更（返却日・備考）。借りた本人か管理者が、貸出中の行だけ変更できる。
