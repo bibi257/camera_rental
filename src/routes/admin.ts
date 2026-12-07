@@ -10,6 +10,7 @@ import {
   sniffImageType,
 } from "../lib/equipment-image";
 import { REFERENCE_URL_ERROR, REFERENCE_URL_INVALID, parseReferenceUrl } from "../lib/reference-url";
+import { FALLBACK_CATEGORY, ensureCategory, ensureCategoryStatement, listCategories } from "../lib/categories";
 import { notifyReturn, parseId, sendInBackground } from "./loans";
 import type { AppEnv } from "../types";
 
@@ -107,7 +108,7 @@ async function insertEquipment(
   note: string | null,
   referenceUrl: string | null,
 ): Promise<EquipmentRow | null> {
-  return db
+  const row = await db
     .prepare(
       `INSERT INTO equipment (id, name, category, condition, note, reference_url)
        VALUES (?, ?, ?, ?, ?, ?)
@@ -115,6 +116,9 @@ async function insertEquipment(
     )
     .bind(id, name, category, "available", note, referenceUrl)
     .first<EquipmentRow>();
+  // 新しい種類名なら、種類の台帳の末尾に加える。
+  if (row) await ensureCategory(db, category);
+  return row;
 }
 
 // 機材の応答に含める列（保管場所 location は画面と API から外した）。
@@ -570,6 +574,7 @@ adminRoutes.patch("/api/admin/equipment/:id", requireAdmin, async (c) => {
     .bind(...values, equipmentId)
     .first<EquipmentRow>();
   if (!row) return c.json({ error: "機材が見つかりません" }, 404);
+  if ("category" in body) await ensureCategory(c.env.DB, row.category);
 
   return c.json(row);
 });
@@ -614,4 +619,75 @@ adminRoutes.delete("/api/admin/equipment/:id/image", requireAdmin, async (c) => 
   if (!updated) return c.json({ error: "機材が見つかりません" }, 404);
 
   return c.json({ ok: true });
+});
+
+// ---- 種類の管理 ----
+
+// 種類の削除。その種類の機材はすべて「その他」に移し、種類単位の貸出禁止も外す。
+// 台帳からの削除と合わせて 1 つの batch（原子的）で行う。「その他」は削除できない。
+adminRoutes.delete("/api/admin/categories/:name", requireAdmin, async (c) => {
+  const name = c.req.param("name");
+  if (name === FALLBACK_CATEGORY) {
+    return c.json({ error: "「その他」は削除できません。" }, 400);
+  }
+
+  const exists = await c.env.DB.prepare(
+    `SELECT 1 FROM categories WHERE name = ?
+     UNION ALL SELECT 1 FROM equipment WHERE category = ?
+     LIMIT 1`,
+  )
+    .bind(name, name)
+    .first();
+  if (!exists) return c.json({ error: "種類が見つかりません" }, 404);
+
+  const [, moved, bans] = await c.env.DB.batch([
+    // 移し先の「その他」が台帳になければ先に加える（念のため）。
+    ensureCategoryStatement(c.env.DB, FALLBACK_CATEGORY),
+    c.env.DB.prepare(
+      "UPDATE equipment SET category = ?, updated_at = datetime('now') WHERE category = ?",
+    ).bind(FALLBACK_CATEGORY, name),
+    c.env.DB.prepare("DELETE FROM member_bans WHERE category = ?").bind(name),
+    c.env.DB.prepare("DELETE FROM categories WHERE name = ?").bind(name),
+  ]);
+
+  return c.json({
+    ok: true,
+    moved_equipment: moved.meta.changes,
+    removed_bans: bans.meta.changes,
+    categories: await listCategories(c.env.DB),
+  });
+});
+
+// 種類の並び順の保存。names には今の種類をすべて、新しい順で入れる（過不足があれば 400）。
+adminRoutes.put("/api/admin/categories/order", requireAdmin, async (c) => {
+  const body = await readObject(c);
+  if (!body || !Array.isArray(body.names) || !body.names.every((n) => typeof n === "string")) {
+    return c.json({ error: "並び順の指定が正しくありません" }, 400);
+  }
+  const names = body.names as string[];
+
+  // 画面に出している種類（台帳＋台帳にない機材の種類）と過不足なく一致することを確認する。
+  const current = await listCategories(c.env.DB);
+  const currentSet = new Set(current);
+  const requestedSet = new Set(names);
+  if (
+    requestedSet.size !== names.length ||
+    names.length !== currentSet.size ||
+    !names.every((n) => currentSet.has(n))
+  ) {
+    return c.json({ error: "種類の一覧が変わっています。画面を読み直してからもう一度お試しください。" }, 400);
+  }
+
+  if (names.length > 0) {
+    // 台帳にない種類（機材だけにあるもの）も、ここで台帳に入る。
+    await c.env.DB.batch(
+      names.map((name, index) =>
+        c.env.DB.prepare(
+          `INSERT INTO categories (name, sort_order) VALUES (?, ?)
+           ON CONFLICT(name) DO UPDATE SET sort_order = excluded.sort_order`,
+        ).bind(name, index + 1),
+      ),
+    );
+  }
+  return c.json({ ok: true, categories: await listCategories(c.env.DB) });
 });

@@ -581,6 +581,7 @@
 
     if (item.status === "lent" || item.status === "overdue") {
       body.appendChild(make("p", "lent-info", lentText(item)));
+      if (item.loan_note) body.appendChild(make("p", "note", "備考: " + item.loan_note));
     }
     if (item.next_reservation) {
       body.appendChild(make("p", "next-info", nextText(item)));
@@ -1101,8 +1102,8 @@
           state.loanFailures[f.equipment_id] = f;
         });
         setStatus(el.loanError, reserve
-          ? "予約できない機材があります。まだ何も予約していません。"
-          : "借りられない機材があります。まだ何も借りていません。");
+          ? "予約できない機材があるため、予約できませんでした。"
+          : "借りられない機材があるため、借りられませんでした。");
         refreshLoanSheet();
         return;
       }

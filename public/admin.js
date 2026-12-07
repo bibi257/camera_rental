@@ -17,6 +17,8 @@
     { value: "retired", label: "廃棄" }
   ];
   var ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
+  // 種類を削除したときに機材を移す先。サーバーと同じ名前にする（削除ボタンは出さない）
+  var FALLBACK_CATEGORY = "その他";
   var SESSION_EXPIRED = "セッションが切れました。Discord でログインし直してください。";
   var NETWORK_ERROR = "通信に失敗しました。接続を確認して、もう一度お試しください。";
   var SERVER_ERROR = "サーバーでエラーが発生しました。時間をおいて、もう一度お試しください。";
@@ -427,6 +429,7 @@
   function renderCategories(names) {
     state.categories = names;
     renderMembers(); // 禁止の選択肢を最新の種類にする
+    renderCategoryList(names);
     var select = categorySelect();
     if (!select) return; // 取得失敗でテキスト入力に切り替え済み
     select.textContent = "";
@@ -452,10 +455,96 @@
   }
 
   function loadCategories() {
+    setStatus(el.categoriesStatus, "読み込み中…");
     return api("/api/categories").then(renderCategories, function (e) {
-      if (e.status === 401) return showGuest(SESSION_EXPIRED);
+      failSection(e, el.categoriesList, el.categoriesStatus);
+      if (e.status === 401) return;
       fallbackCategoryText();
     });
+  }
+
+  // ---------- 種類の管理（並び替え・削除） ----------
+
+  // 種類の一覧（並び順どおり）。↑↓ と削除を出す。「その他」には削除ボタンを出さない
+  function renderCategoryList(names) {
+    clearList(el.categoriesList);
+    if (!names.length) {
+      setStatus(el.categoriesStatus, "種類はまだありません。");
+      return;
+    }
+    setStatus(el.categoriesStatus, "");
+    names.forEach(function (name, index) {
+      var li = make("li", "row category-row");
+      li.appendChild(make("span", "row-name", name));
+
+      var actions = make("div", "category-actions");
+      actions.appendChild(categoryButton("↑", "category-up", name, index, index === 0,
+        "「" + name + "」を上へ移す"));
+      actions.appendChild(categoryButton("↓", "category-down", name, index, index === names.length - 1,
+        "「" + name + "」を下へ移す"));
+      if (name !== FALLBACK_CATEGORY) {
+        actions.appendChild(categoryButton("削除", "category-delete", name, index, false,
+          "「" + name + "」を削除する"));
+      }
+      li.appendChild(actions);
+      el.categoriesList.appendChild(li);
+    });
+    el.categoriesList.hidden = false;
+  }
+
+  function categoryButton(label, action, name, index, disabled, ariaLabel) {
+    var b = make("button", "btn btn-ghost", label);
+    b.type = "button";
+    b.dataset.action = action;
+    b.dataset.name = name;
+    b.dataset.index = String(index);
+    b.disabled = disabled;
+    b.setAttribute("aria-label", ariaLabel);
+    return b;
+  }
+
+  // 並び順の保存（names は新しい並びの全種類）
+  function saveCategoryOrder(names) {
+    runAction({
+      method: "PUT",
+      path: "/api/admin/categories/order",
+      body: { names: names },
+      success: "種類の並び順を保存しました。",
+      reload: loadCategories
+    });
+  }
+
+  function onCategoriesClick(e) {
+    var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
+    if (!btn || btn.disabled || state.busy) return;
+    var name = btn.dataset.name;
+    var index = Number(btn.dataset.index);
+    var names = (state.categories || []).slice();
+
+    if (btn.dataset.action === "category-up" || btn.dataset.action === "category-down") {
+      var target = btn.dataset.action === "category-up" ? index - 1 : index + 1;
+      if (target < 0 || target >= names.length) return;
+      names[index] = names[target];
+      names[target] = name;
+      return saveCategoryOrder(names);
+    }
+
+    if (btn.dataset.action === "category-delete") {
+      if (!window.confirm("『" + name + "』を削除します。その種類の機材は『" + FALLBACK_CATEGORY + "』に移ります。よろしいですか？")) {
+        return;
+      }
+      runAction({
+        method: "DELETE",
+        path: "/api/admin/categories/" + encodeURIComponent(name),
+        success: function (data) {
+          return "「" + name + "」を削除しました。機材 " + data.moved_equipment + " 点を「" + FALLBACK_CATEGORY + "」に移しました。";
+        },
+        // 機材の種類が変わるので、機材一覧も読み直す
+        reload: function () {
+          return Promise.all([loadCategories(), loadEquipment()]);
+        }
+      });
+    }
   }
 
   function onCategoryChange(e) {
@@ -997,6 +1086,8 @@
     el.categoryNewField = $("category-new-field");
     el.categoryNew = $("category-new");
     el.photoPreview = $("equipment-photo-preview");
+    el.categoriesStatus = $("categories-status");
+    el.categoriesList = $("categories-list");
     el.equipmentStatus = $("equipment-status");
     el.equipmentList = $("equipment-list");
     el.membersStatus = $("members-status");
@@ -1010,6 +1101,7 @@
     el.addForm.addEventListener("submit", onAddSubmit);
     el.addForm.addEventListener("change", onCategoryChange);
     el.addForm.addEventListener("change", onAddPhotoChange);
+    el.categoriesList.addEventListener("click", onCategoriesClick);
     el.equipmentList.addEventListener("submit", onEquipmentSave);
     el.equipmentList.addEventListener("click", onEquipmentClick);
     el.equipmentList.addEventListener("change", onImageChange);

@@ -251,25 +251,32 @@ async function insertReservations(
   return { ok: false, failures };
 }
 
-// 予約の通知を 1 通にまとめて送る。備考は載せない。失敗しても予約の結果は変えない。
+// 予約の通知を 1 通にまとめて送る。備考がある機材は「備考: …」を付ける。失敗しても予約の結果は変えない。
 async function notifyReserved(env: Env, member: Member, reservations: ReservationRow[]): Promise<void> {
   try {
     const ids = reservations.map((r) => r.id);
     const placeholders = ids.map(() => "?").join(", ");
     const { results } = await env.DB.prepare(
-      `SELECT r.start_date, r.end_date, e.id AS equipment_id, e.name AS equipment_name
+      `SELECT r.start_date, r.end_date, r.note, e.id AS equipment_id, e.name AS equipment_name
        FROM reservations r
        JOIN equipment e ON e.id = r.equipment_id
        WHERE r.id IN (${placeholders})
        ORDER BY r.id ASC`,
     )
       .bind(...ids)
-      .all<{ start_date: string; end_date: string; equipment_id: string; equipment_name: string }>();
+      .all<{
+        start_date: string;
+        end_date: string;
+        note: string | null;
+        equipment_id: string;
+        equipment_name: string;
+      }>();
     const items: ReservedItem[] = results.map((row) => ({
       id: row.equipment_id,
       name: row.equipment_name,
       start_date: row.start_date,
       end_date: row.end_date,
+      note: row.note,
     }));
     await notifyDiscord(env, buildReservationMessage(member, items));
   } catch {
@@ -295,10 +302,17 @@ async function notifyCancelled(
   }
 }
 
-// 受け取りの通知。貸出と同じく返却予定日を付ける。備考は載せない。
-async function notifyPickedUp(env: Env, member: Member, item: { id: string; name: string; due_date: string }): Promise<void> {
+// 受け取りの通知。貸出と同じく返却予定日を付け、予約の備考があれば「備考: …」を付ける。
+async function notifyPickedUp(
+  env: Env,
+  member: Member,
+  item: { id: string; name: string; due_date: string; note: string | null },
+): Promise<void> {
   try {
-    await notifyDiscord(env, buildPickupMessage(member, { id: item.id, name: item.name, due_date: item.due_date }));
+    await notifyDiscord(
+      env,
+      buildPickupMessage(member, { id: item.id, name: item.name, due_date: item.due_date, note: item.note }),
+    );
   } catch {
     console.error("Discord 受け取り通知の準備に失敗しました");
   }
@@ -318,7 +332,7 @@ reservationRoutes.post("/api/reservations", requireAuth, async (c) => {
   const result = await insertReservations(c.env.DB, me.id, parsed.value);
   if (!result.ok) {
     return c.json(
-      { error: "予約できない機材があります。まだ何も予約していません。", failures: result.failures },
+      { error: "予約できない機材があるため、予約できませんでした。", failures: result.failures },
       409,
     );
   }
@@ -432,7 +446,12 @@ reservationRoutes.post("/api/reservations/:id/pickup", requireAuth, async (c) =>
     const loan = results[0].results[0];
     sendInBackground(
       c,
-      notifyPickedUp(c.env, me, { id: row.equipment_id, name: row.equipment_name, due_date: row.end_date }),
+      notifyPickedUp(c.env, me, {
+        id: row.equipment_id,
+        name: row.equipment_name,
+        due_date: row.end_date,
+        note: row.note,
+      }),
     );
     return c.json(loan, 201);
   } catch (err) {
@@ -482,7 +501,7 @@ reservationRoutes.get("/api/reservations/mine", requireAuth, async (c) => {
   return c.json(results.map((row) => ({ ...row, can_pickup: row.start_date <= today })));
 });
 
-// 機材の今日以降の埋まっている期間（貸出中と有効な予約）。名前は出すが、備考は出さない。
+// 機材の今日以降の埋まっている期間（貸出中と有効な予約）。名前と備考（note）を出す。
 // 返却日が未設定の貸出は end_date を null（無期限）にする。
 reservationRoutes.get("/api/equipment/:id/schedule", requireAuth, async (c) => {
   const equipmentId = c.req.param("id");
@@ -494,19 +513,25 @@ reservationRoutes.get("/api/equipment/:id/schedule", requireAuth, async (c) => {
   if (!exists) return c.json({ error: "機材が見つかりません" }, 404);
 
   const { results } = await c.env.DB.prepare(
-    `SELECT 'loan' AS kind, m.name AS member_name, ? AS start_date, l.due_date AS end_date
+    `SELECT 'loan' AS kind, m.name AS member_name, ? AS start_date, l.due_date AS end_date, l.note AS note
      FROM loans l
      JOIN members m ON m.id = l.member_id
      WHERE l.equipment_id = ? AND l.returned_at IS NULL
      UNION ALL
-     SELECT 'reservation' AS kind, m.name AS member_name, r.start_date, r.end_date
+     SELECT 'reservation' AS kind, m.name AS member_name, r.start_date, r.end_date, r.note AS note
      FROM reservations r
      JOIN members m ON m.id = r.member_id
      WHERE r.equipment_id = ? AND r.status = 'active' AND r.end_date >= ?
      ORDER BY start_date ASC`,
   )
     .bind(today, equipmentId, equipmentId, today)
-    .all<{ kind: "loan" | "reservation"; member_name: string; start_date: string; end_date: string | null }>();
+    .all<{
+      kind: "loan" | "reservation";
+      member_name: string;
+      start_date: string;
+      end_date: string | null;
+      note: string | null;
+    }>();
 
   return c.json(results);
 });
