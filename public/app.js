@@ -12,7 +12,7 @@
     retired: "廃棄"
   };
 
-  var SESSION_EXPIRED = "セッションが切れました。Discordでログインし直してください。";
+  var SESSION_EXPIRED = "セッションが切れました。Discord でログインし直してください。";
   var NETWORK_ERROR = "通信に失敗しました。接続を確認して、もう一度お試しください。";
   var SERVER_ERROR = "サーバーでエラーが発生しました。時間をおいて、もう一度お試しください。";
   var LOAD_ERROR_SUFFIX = "通信状況を確認して、ページを再読み込みしてください。";
@@ -736,7 +736,7 @@
 
   // 日付の検査。問題があれば理由の文字列、なければ空文字（返却日変更シート用）
   function dueProblem(value) {
-    if (!value) return "返却日を入れてください。";
+    if (!value) return "返却日を指定してください。";
     var today = jstToday();
     if (value < today || value > addDays(today, MAX_DAYS)) {
       return "返却日は今日から30日以内で選んでください。";
@@ -819,7 +819,7 @@
   // 借りる日の検査。問題があれば理由の文字列、なければ空文字
   function loanStartProblem(value) {
     if (!value) {
-      return onlyReservable() ? "今借りられない機材があるため、借りる日に未来の日付を入れてください。" : "";
+      return onlyReservable() ? "今借りられない機材があるため、借りる日に未来の日付を指定してください。" : "";
     }
     var today = jstToday();
     if (value < today) return "借りる日は今日以降で選んでください。";
@@ -831,7 +831,7 @@
 
   // 返却日の検査（借りる日からの最大 30 日）。問題があれば理由の文字列、なければ空文字
   function loanDueProblem(value) {
-    if (!value) return "返却日を入れてください。";
+    if (!value) return "返却日を指定してください。";
     var reserve = isReserveMode();
     var from = loanFrom();
     if (value < from) {
@@ -880,7 +880,7 @@
   function loanStartHint(value) {
     var problem = loanStartProblem(value);
     if (problem) return problem;
-    if (!value) return "空欄のままなら今借ります。未来の日付を選ぶと予約になります。";
+    if (!value) return "空欄のままなら今すぐ借ります。未来の日付を選ぶと予約になります。";
     if (value > jstToday()) return formatDueLabel(value) + "から予約します";
     return "今日借ります";
   }
@@ -927,7 +927,7 @@
     renderLoanItems();
 
     var n = state.selected.length;
-    el.loanSubmit.textContent = n + (reserve ? "点を予約する" : "点を借りる");
+    el.loanSubmit.textContent = n + (reserve ? "点予約する" : "点借りる");
     el.loanSubmit.disabled = state.busy || n === 0;
   }
 
@@ -1076,8 +1076,8 @@
       updateBar();
       syncSelectionUI();
       showToast(reserve
-        ? ids.length + "点を予約しました（" + periodLabel(start, due) + "）"
-        : ids.length + "点を借りました（返却 " + formatDueLabel(due) + "）", "ok");
+        ? ids.length + "点予約しました（" + periodLabel(start, due) + "）"
+        : ids.length + "点借りました（返却 " + formatDueLabel(due) + "）", "ok");
       return loadAll().then(focusIfLost);
     }, function (err) {
       if (isAuthError(err)) {

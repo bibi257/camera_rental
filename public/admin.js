@@ -17,7 +17,7 @@
     { value: "retired", label: "廃棄" }
   ];
   var ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
-  var SESSION_EXPIRED = "セッションが切れました。Discordでログインし直してください。";
+  var SESSION_EXPIRED = "セッションが切れました。Discord でログインし直してください。";
   var NETWORK_ERROR = "通信に失敗しました。接続を確認して、もう一度お試しください。";
   var SERVER_ERROR = "サーバーでエラーが発生しました。時間をおいて、もう一度お試しください。";
   // 画像は送信前に縮小する（長辺 1024px 以下・JPEG 品質 0.85）。サーバーの上限は 1MB。
@@ -698,7 +698,7 @@
       m.bans.forEach(function (ban) {
         var li = make("li", "ban-item");
         li.appendChild(make("span", "ban-name", banLabel(ban)));
-        var b = actionButton("解除", "btn-ghost", "unban", m, banLabel(ban) + "の禁止を解除する");
+        var b = actionButton("解除", "btn-ghost", "unban", m, banLabel(ban) + "の貸出制限を解除する");
         b.dataset.banId = String(ban.id);
         b.dataset.label = banLabel(ban);
         li.appendChild(b);
@@ -896,7 +896,7 @@
       runAction({
         method: "DELETE",
         path: memberPath(id, "/bans/" + encodeURIComponent(btn.dataset.banId)),
-        success: "「" + name + "」の " + btn.dataset.label + " の禁止を解除しました。",
+        success: "「" + name + "」の " + btn.dataset.label + " の貸出制限を解除しました。",
         reload: loadMembers
       });
     }

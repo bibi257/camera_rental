@@ -214,10 +214,10 @@ adminRoutes.post("/api/admin/members", requireAdmin, async (c) => {
 
   const discordId = typeof body.discord_id === "string" ? body.discord_id.trim() : "";
   if (!DISCORD_ID_PATTERN.test(discordId)) {
-    return c.json({ error: "Discord ID は数字 17〜20 桁で入力してください" }, 400);
+    return c.json({ error: "Discord ID は数字 17〜20 桁で入力してください。" }, 400);
   }
   const name = requiredText(body.name);
-  if (name === null) return c.json({ error: "名前を入力してください" }, 400);
+  if (name === null) return c.json({ error: "名前を入力してください。" }, 400);
 
   const existing = await c.env.DB.prepare("SELECT id, name, deleted_at FROM members WHERE discord_id = ?")
     .bind(discordId)
@@ -304,7 +304,7 @@ adminRoutes.delete("/api/admin/members/:id", requireAdmin, async (c) => {
   const member = await loadMember(c.env.DB, memberId);
   if (!member) return c.json({ error: "部員が見つかりません" }, 404);
   if (member.active_loans > 0) {
-    return c.json({ error: "貸出中の機材があるため削除できません。先に返却してください" }, 409);
+    return c.json({ error: "貸出中の機材があるため削除できません。先に返却してください。" }, 409);
   }
 
   // 予約の取り消しと削除を 1 トランザクションで行う。貸出が同時に作られていたら削除しない。
@@ -324,7 +324,7 @@ adminRoutes.delete("/api/admin/members/:id", requireAdmin, async (c) => {
     ).bind(memberId, memberId),
   ]);
   if (deleted.results.length === 0) {
-    return c.json({ error: "貸出中の機材があるため削除できません。先に返却してください" }, 409);
+    return c.json({ error: "貸出中の機材があるため削除できません。先に返却してください。" }, 409);
   }
   return c.json({ ok: true, cancelled_reservations: cancelled.results.length });
 });
@@ -344,7 +344,7 @@ adminRoutes.post("/api/admin/members/:id/bans", requireAdmin, async (c) => {
   const equipmentId = requiredText(body.equipment_id);
   const category = requiredText(body.category);
   if ((equipmentId === null) === (category === null)) {
-    return c.json({ error: "禁止する機材か種類を 1 つ選んでください" }, 400);
+    return c.json({ error: "借りられないようにする種類か機材を 1 つ選んでください" }, 400);
   }
 
   if (equipmentId !== null) {
@@ -365,7 +365,7 @@ adminRoutes.post("/api/admin/members/:id/bans", requireAdmin, async (c) => {
       .first<{ id: number }>();
     if (!row) return c.json({ error: "サーバーエラーが発生しました" }, 500);
   } catch (err) {
-    if (isUniqueViolation(err)) return c.json({ error: "すでに禁止しています" }, 409);
+    if (isUniqueViolation(err)) return c.json({ error: "すでに貸出不可に設定されています" }, 409);
     throw err;
   }
   return c.json(await loadMember(c.env.DB, memberId), 201);
@@ -375,14 +375,14 @@ adminRoutes.post("/api/admin/members/:id/bans", requireAdmin, async (c) => {
 adminRoutes.delete("/api/admin/members/:id/bans/:banId", requireAdmin, async (c) => {
   const memberId = parseId(c.req.param("id"));
   const banId = parseId(c.req.param("banId"));
-  if (memberId === null || banId === null) return c.json({ error: "禁止の設定が見つかりません" }, 404);
+  if (memberId === null || banId === null) return c.json({ error: "貸出制限の設定が見つかりません" }, 404);
 
   const removed = await c.env.DB.prepare(
     "DELETE FROM member_bans WHERE id = ? AND member_id = ? RETURNING id",
   )
     .bind(banId, memberId)
     .first();
-  if (!removed) return c.json({ error: "禁止の設定が見つかりません" }, 404);
+  if (!removed) return c.json({ error: "貸出制限の設定が見つかりません" }, 404);
 
   const member = await loadMember(c.env.DB, memberId);
   if (!member) return c.json({ error: "部員が見つかりません" }, 404);
@@ -462,14 +462,14 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
       : rawId;
   if (explicitId !== null && (typeof explicitId !== "string" || !ID_PATTERN.test(explicitId))) {
     return c.json(
-      { error: "機材 ID は半角英数字と - _ の 1〜32 文字で入力してください" },
+      { error: "機材 ID は半角英数字と - _ の 1〜32 文字で入力してください。" },
       400,
     );
   }
   const name = requiredText(body.name);
-  if (name === null) return c.json({ error: "名前を入力してください" }, 400);
+  if (name === null) return c.json({ error: "名前を入力してください。" }, 400);
   const category = requiredText(body.category);
-  if (category === null) return c.json({ error: "種類を入力してください" }, 400);
+  if (category === null) return c.json({ error: "種類を入力してください。" }, 400);
   const note = optionalText(body.note);
   if (note === INVALID) return c.json({ error: "備考は文字列で指定してください" }, 400);
 
@@ -508,7 +508,7 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
     }
   }
   return c.json(
-    { error: "機材 ID を自動で割り当てられませんでした。ID を指定してもう一度お試しください" },
+    { error: "機材 ID を自動で割り当てられませんでした。ID を指定してもう一度お試しください。" },
     409,
   );
 });
@@ -568,7 +568,7 @@ adminRoutes.patch("/api/admin/equipment/:id", requireAdmin, async (c) => {
 adminRoutes.put("/api/admin/equipment/:id/image", requireAdmin, async (c) => {
   const contentType = parseImageContentType(c.req.header("Content-Type"));
   if (contentType === null) {
-    return c.json({ error: "画像は JPEG / PNG / WebP のいずれかで送ってください" }, 400);
+    return c.json({ error: "画像は JPEG・PNG・WebP のいずれかを選んでください" }, 400);
   }
 
   const body = await readBodyLimited(c.req.raw, IMAGE_MAX_BYTES);

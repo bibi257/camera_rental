@@ -70,7 +70,7 @@ function parsePeriod(startRaw: unknown, endRaw: unknown, today: string): Parsed<
   if (!isValidDate(endRaw)) {
     return { ok: false, error: "返却日は YYYY-MM-DD 形式の実在する日付で指定してください" };
   }
-  if (endRaw < startRaw) return { ok: false, error: "返却日は借りる日より後にしてください" };
+  if (endRaw < startRaw) return { ok: false, error: "返却日は借りる日以降にしてください" };
   if (daysBetween(startRaw, endRaw) > MAX_PERIOD_DAYS) {
     return { ok: false, error: `予約できる期間は最大 ${MAX_PERIOD_DAYS} 日です` };
   }
@@ -244,7 +244,7 @@ async function insertReservations(
       failures: inputs.map((input) => ({
         equipment_id: input.equipmentId,
         reason: "changed",
-        message: "ほかの操作と重なったため予約できませんでした。もう一度お試しください",
+        message: "ほかの操作と重なったため予約できませんでした。もう一度お試しください。",
       })),
     };
   }
@@ -318,7 +318,7 @@ reservationRoutes.post("/api/reservations", requireAuth, async (c) => {
   const result = await insertReservations(c.env.DB, me.id, parsed.value);
   if (!result.ok) {
     return c.json(
-      { error: "予約できない機材があります。何も予約していません", failures: result.failures },
+      { error: "予約できない機材があります。まだ何も予約していません。", failures: result.failures },
       409,
     );
   }
@@ -441,7 +441,7 @@ reservationRoutes.post("/api/reservations/:id/pickup", requireAuth, async (c) =>
         return c.json({ error: BANNED_MESSAGE }, 403);
       }
       if (PICKUP_REJECTION.test(err.message)) {
-        return c.json({ error: "今はこの予約を受け取れません。機材や予約の状態を確認してください" }, 409);
+        return c.json({ error: "今はこの予約を受け取れません。機材や予約の状態を確認してください。" }, 409);
       }
       // 同じ予約からの二重受け取り（idx_loans_reservation）。
       if (err.message.includes("loans.reservation_id")) {
