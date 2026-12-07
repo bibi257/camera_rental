@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth";
 import { jstToday } from "../lib/dates";
+import { listCategories } from "../lib/categories";
 import { blobToArrayBuffer } from "../lib/equipment-image";
 import type { AppEnv } from "../types";
 
@@ -143,10 +144,7 @@ equipmentRoutes.get("/api/equipment/:id/image", requireAuth, async (c) => {
   });
 });
 
-// 種類の一覧（重複なし、名前順）。
+// 種類の一覧（台帳の並び順。台帳にない種類は末尾に名前順で足す）。
 equipmentRoutes.get("/api/categories", requireAuth, async (c) => {
-  const { results } = await c.env.DB.prepare(
-    "SELECT DISTINCT category FROM equipment ORDER BY category",
-  ).all<{ category: string }>();
-  return c.json(results.map((row) => row.category));
+  return c.json(await listCategories(c.env.DB));
 });
