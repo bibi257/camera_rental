@@ -481,7 +481,7 @@
 
   function actionButton(item) {
     if (item.status === "available" && !item.restricted) {
-      var b = make("button", "btn btn-primary", "1点借りる");
+      var b = make("button", "btn btn-primary", "1点だけ借りる");
       b.type = "button";
       b.setAttribute("aria-label", item.name + "を借りる");
       b.dataset.action = "borrow";
