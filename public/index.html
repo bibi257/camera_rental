@@ -26,6 +26,15 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <div id="maintenance" class="maint" role="alert" hidden>
+    <div class="maint-body">
+      <span class="maint-mark" aria-hidden="true"></span>
+      <h2 class="maint-title">ただいまメンテナンス中です</h2>
+      <p class="maint-text">サーバーで問題が発生しています。しばらく待ってから、もう一度開いてください。</p>
+      <button id="maint-reload" type="button" class="btn btn-primary">再読み込み</button>
+    </div>
+  </div>
+
   <main>
     <p id="boot" class="status-text">読み込み中…</p>
 
