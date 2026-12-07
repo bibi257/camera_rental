@@ -1403,7 +1403,7 @@ body.has-selection main {
 
 .toast {
   position: fixed;
-  top: 0;
+  bottom: 0;
   left: 0;
   right: 0;
   z-index: 10;
@@ -1411,10 +1411,10 @@ body.has-selection main {
   align-items: center;
   justify-content: center;
   gap: var(--sp-2);
-  padding: calc(var(--sp-3) + env(safe-area-inset-top)) var(--sp-4) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) calc(var(--sp-3) + env(safe-area-inset-bottom));
   background: var(--band-bg);
   color: var(--band-text);
-  border-bottom: 1px solid var(--band-border);
+  border-top: 1px solid var(--band-border);
   font-size: var(--fs-label);
   text-align: left;
 }
@@ -1604,7 +1604,7 @@ body.has-selection main {
 
 @keyframes toast-in {
   from {
-    translate: 0 -100%;
+    translate: 0 100%;
   }
 }
 
