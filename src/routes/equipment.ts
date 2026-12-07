@@ -5,7 +5,9 @@ import { FALLBACK_CATEGORY, listCategories } from "../lib/categories";
 import { blobToArrayBuffer } from "../lib/equipment-image";
 import {
   INVALID,
+  LIMIT_REACHED,
   insertEquipmentAutoId,
+  lengthError,
   optionalText,
   readObject,
   requiredText,
@@ -62,6 +64,9 @@ export function equipmentStatus(
 }
 
 export const equipmentRoutes = new Hono<AppEnv>();
+
+// 部員 1 人が同時に持てる一時的な機材の数（管理者は対象外）。
+const TEMPORARY_PER_MEMBER_MAX = 10;
 
 // 機材一覧（id 順）。?category= で種類を絞り込む。
 equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
@@ -182,7 +187,11 @@ equipmentRoutes.post("/api/equipment/temporary", requireAuth, async (c) => {
   if (name === null) return c.json({ error: "名前を入力してください。" }, 400);
   const note = optionalText(body.note);
   if (note === INVALID) return c.json({ error: "備考は文字列で指定してください" }, 400);
+  const tooLongMessage = lengthError({ name, note });
+  if (tooLongMessage) return c.json({ error: tooLongMessage }, 400);
 
+  // 部員 1 人が持てる一時的な機材の数を制限する（返却で自動的に消えるので、通常は数件で足りる）。管理者は対象外。
+  // 数え方は COUNTED_TEMPORARY_SQL（src/lib/equipment-create.ts）。本人が消せない機材は数えない。
   const row = await insertEquipmentAutoId(c.env.DB, {
     name,
     category: FALLBACK_CATEGORY,
@@ -190,7 +199,16 @@ equipmentRoutes.post("/api/equipment/temporary", requireAuth, async (c) => {
     referenceUrl: null,
     temporary: true,
     createdBy: me.id,
+    creatorLimit: me.is_admin === 1 ? undefined : { max: TEMPORARY_PER_MEMBER_MAX, today: jstToday() },
   });
+  if (row === LIMIT_REACHED) {
+    return c.json(
+      {
+        error: `一時的な機材は 1 人 ${TEMPORARY_PER_MEMBER_MAX} 点までです。使わないものを削除するか、返却してから追加してください。`,
+      },
+      409,
+    );
+  }
   if (!row) {
     return c.json(
       { error: "機材 ID を自動で割り当てられませんでした。もう一度お試しください。" },

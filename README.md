@@ -57,9 +57,17 @@ database_id = "7792801b-44f0-4082-893f-def21f4850fd"
 
 ## データベース
 
-スキーマは `migrations/` の SQL で管理します（現在は `0001_init.sql` と `0002_equipment_image.sql`）。
+スキーマは `migrations/` の SQL で管理します。未適用のものは、下記の適用コマンドで番号順にまとめて適用されます。
 
-- `0002_equipment_image.sql` は機材画像用の列（`image_data` / `image_type`）を追加します。既存の `location` 列は削除せず残しますが、画面と API では使いません。既存の DB に未適用なら、下記の適用コマンドで 0002 も適用されます。
+| ファイル | 内容 |
+| --- | --- |
+| `0001_init.sql` | 部員・機材・貸出の表と、二重貸出防止の一意インデックス |
+| `0002_equipment_image.sql` | 機材画像の列（`image_data` / `image_type`）。既存の `location` 列は残すが、画面と API では使わない |
+| `0003_loan_details.sql` | 返却予定日・備考・予約（`reservations`）と、期間の重なりを止めるトリガー T1〜T9 |
+| `0004_member_admin.sql` | 部員の論理削除（`deleted_at`）と貸出禁止（`member_bans`、トリガー T10・T11） |
+| `0005_categories.sql` | 種類の台帳（`categories`）。並び順を持つ |
+| `0006_equipment_reference_url.sql` | 機材の参照URL（`reference_url`） |
+| `0007_temporary_equipment.sql` | 部員が作る一時的な機材（`temporary` / `created_by`） |
 
 マイグレーションの適用:
 
@@ -154,28 +162,44 @@ Discord OAuth でログインします。流れは次のとおりです。
 | GET | `/api/health` | 不要 | 動作確認（`{"ok":true}`） |
 | GET | `/api/me` | 要 | 自分の `id` / `name` / `is_admin` |
 | POST | `/auth/logout` | 不要 | セッション Cookie を消す |
-| POST | `/auth/dev-login` | 不要 | `{ "member_id": 1 }` で指定部員としてログイン（**ローカル専用**） |
+| POST | `/auth/dev-login` | 不要 | `{ "member_id": 1 }` で指定部員としてログイン（**ローカルとプレビュー環境だけ**。下記） |
 | GET | `/api/equipment` | 要 | 機材一覧（id 順）。`?category=` で絞り込み。`status` は `lent` / `available` / `repair` / `retired`。`has_image`（真偽値）で画像の有無を返す（画像本体は含まない） |
 | GET | `/api/equipment/:id/image` | 要 | 機材の画像をバイナリで返す（`Content-Type` は保存時の形式）。`Cache-Control: private, no-cache`。画像がなければ 404 |
 | GET | `/api/categories` | 要 | 種類の一覧（重複なし、名前順） |
 | POST | `/api/loans` | 要 | `{ "equipment_id": "CAM01" }` で借りる（201）。修理中・廃棄済み・貸出中は 409 |
 | POST | `/api/loans/:id/return` | 要 | 自分の未返却の貸出を返却する。他人の貸出は 403 |
 | GET | `/api/loans/mine` | 要 | 自分の貸出中一覧（借りた順） |
+| PATCH | `/api/loans/:id` | 要 | 貸出中の返却予定日・備考を変える（借りた本人か管理者）。延長が予約と重なると 409 |
+| POST | `/api/equipment/temporary` | 要 | `{ name, note? }` で一時的な機材を作る（201）。種類は「その他」に固定。**管理者以外は 1 人 10 点まで**（超えると 409）。数えるのは、自分が作った一時的な機材のうち、貸出中・有効な予約がある・まだ一度も使っていないもの（貸出・予約の履歴だけが残り本人が消せないものは数えない。そうした機材は管理者が削除できる） |
+| DELETE | `/api/equipment/temporary/:id` | 要 | 一時的な機材を削除（作成者本人と管理者だけ）。貸出中・予約ありは 409。作成者本人は貸出・予約の履歴があると 409 |
+| GET | `/api/equipment/:id/schedule` | 要 | 機材の貸出・予約の予定 |
+| POST | `/api/reservations` | 要 | 予約する。期間が重なると 409 |
+| POST | `/api/reservations/:id/cancel` | 要 | 予約を取り消す |
+| POST | `/api/reservations/:id/pickup` | 要 | 予約した機材を受け取る（貸出に切り替える） |
+| GET | `/api/reservations/mine` | 要 | 自分の予約一覧 |
 
 管理 API は**すべて管理者（`is_admin`）だけ**が使えます。管理者でなければ 403 を返します。
 
 | メソッド | パス | 内容 |
 | --- | --- | --- |
 | GET | `/api/admin/members` | 部員一覧（id 順）。`{ id, discord_id, name, is_admin, is_active, created_at }` |
-| PATCH | `/api/admin/members/:id` | `{ "is_active": true/false }` で有効／無効を切り替える。存在しなければ 404、真偽値でなければ 400、**自分自身を無効化しようとすると 400** |
+| POST | `/api/admin/members` | 部員を追加する |
+| DELETE | `/api/admin/members/:id` | 部員を削除する（論理削除。履歴は残す）。貸出中の機材があると削除できない。有効な予約は取り消す |
+| POST | `/api/admin/members/:id/bans` | 機材または種類の貸出禁止を加える |
+| DELETE | `/api/admin/members/:id/bans/:banId` | 貸出禁止を外す |
+| PATCH | `/api/admin/members/:id` | `{ name?, is_active? }` の部分更新。`is_active` で有効／無効を切り替える。存在しなければ 404、真偽値でなければ 400、**自分自身を無効化しようとすると 400** |
 | GET | `/api/admin/loans` | 貸出中の一覧（借りた順）。`{ loan_id, equipment_id, equipment_name, member_id, member_name, borrowed_at }` |
 | POST | `/api/admin/loans/:id/return` | 管理者による代理返却。存在しなければ 404、返却済みなら 409。`returned_by_member_id` は操作した管理者。通知は借りていた人を主語にする |
 | POST | `/api/admin/equipment` | `{ id, name, category, note? }` で機材を追加（201）。`id` は半角英数字と `-` `_` の 1〜32 文字、`name` / `category` は必須、重複 ID は 409 |
 | PATCH | `/api/admin/equipment/:id` | `{ name?, category?, condition?, note? }` の部分更新。`condition` は `available` / `repair` / `retired`、`name` / `category` を空にすると 400、存在しなければ 404 |
 | PUT | `/api/admin/equipment/:id/image` | 画像の登録・差し替え。ボディは画像の生バイナリ。`Content-Type` は `image/jpeg` / `image/png` / `image/webp` のいずれか（それ以外は 400）。1MB 以下（超えると 400）。中身の先頭バイト（マジックナンバー）が `Content-Type` と一致しなければ 400。存在しなければ 404。成功は `{ "ok": true }` |
 | DELETE | `/api/admin/equipment/:id/image` | 画像を削除する（画像がなくても成功）。存在しなければ 404。成功は `{ "ok": true }` |
+| DELETE | `/api/admin/equipment/:id` | 機材を削除する（通常・一時的とも）。貸出中・有効な予約があると 409。履歴と貸出禁止も一緒に消える |
+| DELETE | `/api/admin/categories/:name` | 種類を台帳から消す |
+| PUT | `/api/admin/categories/order` | 種類の並び順を保存する |
 
-- 機材の削除はありません。廃棄は `condition: "retired"` で表します。
+- 機材の**名前は 100 字、種類は 50 字、備考は 500 字まで**です（絵文字も 1 字と数える）。超えると 400。機材の追加・更新・一時的な機材の作成で共通です（`src/lib/equipment-create.ts`）。
+- 廃棄は `condition: "retired"` で表します（履歴を残したまま貸出対象から外せます）。
 - `condition` は全 API で `available`（良好）/ `repair` / `retired` に統一しています。
 - 管理 API の `is_admin` / `is_active` は真偽値で返します。
 - 保管場所（`location`）は API のレスポンスからも入力からも外しました。送られても無視されます（機材の追加・更新の対象にはなりません）。
@@ -205,7 +229,7 @@ Discord OAuth でログインします。流れは次のとおりです。
 - `DISCORD_WEBHOOK_URL`（Secret）が未設定なら、何もせず通知しません。ローカルでは `.dev.vars` に書けば送られます。
 - 通知の送信は 5 秒でタイムアウトします。Discord 側のエラーや通信失敗があっても、貸出・返却は成功扱い（201 / 200）のままです。失敗の状態（HTTP ステータスや例外の種類）だけを Worker のログに残し、Webhook URL はログに出しません。
 
-**dev-login はローカル専用です。** `ENABLE_DEV_LOGIN=1` のときだけ有効になり、それ以外は 404 を返します。この値は `.dev.vars`（ローカル）にだけ設定し、本番の Worker には設定しないでください。
+**dev-login はローカルとプレビュー環境だけです。** `ENABLE_DEV_LOGIN=1` のとき（`.dev.vars`、ローカル）と、プレビュー用のホスト（`<8桁の16進>-camera-rental.tdu-photoclub.workers.dev`。本番とは別の DB）で有効になり、それ以外は 404 を返します。プレビューでは管理者としてもログインできるので、プレビューの URL は部外に出さないでください。`ENABLE_DEV_LOGIN` は本番の Worker には設定しないでください。
 
 Cookie の属性は HttpOnly / Secure / SameSite=Lax / Path=/ / Max-Age 30 日です。ローカル（`http://localhost`）でも Secure 付きで発行するため、Secure Cookie を扱えないブラウザでは動作しない場合があります。
 

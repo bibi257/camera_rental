@@ -271,7 +271,7 @@
 
   function renderEquipment(items) {
     state.equipmentItems = items;
-    renderMembers(); // 禁止の選択肢を最新の機材にする
+    refreshBanSelects(); // 禁止の選択肢を最新の機材にする（部員カードは作り直さない）
     clearList(el.equipmentList);
     if (!items.length) {
       setStatus(el.equipmentStatus, "機材はまだ登録されていません。上のフォームから追加できます。");
@@ -291,12 +291,13 @@
     return label;
   }
 
-  function textInput(name, value) {
+  function textInput(name, value, maxLength) {
     var input = make("input");
     input.type = "text";
     input.name = name;
     input.value = value;
     input.autocomplete = "off";
+    if (maxLength) input.maxLength = maxLength;
     return input;
   }
 
@@ -403,9 +404,10 @@
     var form = make("form", "admin-edit");
     form.noValidate = true;
     form.dataset.equipmentId = item.id;
-    form.appendChild(labelled("名前", textInput("name", item.name)));
-    form.appendChild(labelled("種類", textInput("category", item.category)));
-    form.appendChild(labelled("備考", textInput("note", item.note || "")));
+    // 字数の上限はサーバー（src/lib/equipment-create.ts）と同じ
+    form.appendChild(labelled("名前", textInput("name", item.name, 100)));
+    form.appendChild(labelled("種類", textInput("category", item.category, 50)));
+    form.appendChild(labelled("備考", textInput("note", item.note || "", 500)));
     var refInput = textInput("reference_url", item.reference_url || "");
     refInput.type = "url";
     form.appendChild(labelled("参照URL（任意）", refInput));
@@ -468,7 +470,7 @@
   // 種類の一覧（GET /api/categories の結果）で選択肢を作り直す
   function renderCategories(names) {
     state.categories = names;
-    renderMembers(); // 禁止の選択肢を最新の種類にする
+    refreshBanSelects(); // 禁止の選択肢を最新の種類にする（部員カードは作り直さない）
     renderCategoryList(names);
     var select = categorySelect();
     if (!select) return; // 取得失敗でテキスト入力に切り替え済み
@@ -927,6 +929,25 @@
       select.appendChild(byItem);
     }
     return select;
+  }
+
+  // 機材・種類を読み直したとき、部員カードの「借りられないようにする」選択肢だけを作り直す。
+  // カードごと描き直すと、入力中の名前や選択が消えるため。選んでいた値は、まだ選択肢にあれば残す。
+  function refreshBanSelects() {
+    if (!state.members) return;
+    var byId = {};
+    state.members.forEach(function (m) { byId[m.id] = m; });
+    Array.prototype.forEach.call(el.membersList.querySelectorAll("form.ban-add"), function (form) {
+      var m = byId[Number(form.dataset.memberId)];
+      var select = form.querySelector('select[name="ban"]');
+      if (!m || !select) return;
+      var keep = select.value;
+      var fresh = banSelect(m);
+      select.textContent = "";
+      while (fresh.firstChild) select.appendChild(fresh.firstChild);
+      select.value = keep;
+      if (select.value !== keep) select.value = "";
+    });
   }
 
   function actionButton(label, className, action, m, ariaLabel) {

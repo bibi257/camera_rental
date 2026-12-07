@@ -17,6 +17,7 @@ import {
   insertEquipment,
   insertEquipmentAutoId,
   isUniqueViolation,
+  lengthError,
   optionalText,
   readObject,
   requiredText,
@@ -401,6 +402,8 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
   if (note === INVALID) return c.json({ error: "備考は文字列で指定してください" }, 400);
   const referenceUrl = parseReferenceUrl(body.reference_url);
   if (referenceUrl === REFERENCE_URL_INVALID) return c.json({ error: REFERENCE_URL_ERROR }, 400);
+  const tooLongMessage = lengthError({ name, category, note });
+  if (tooLongMessage) return c.json({ error: tooLongMessage }, 400);
 
   if (explicitId !== null) {
     const id = explicitId as string;
@@ -445,12 +448,16 @@ adminRoutes.patch("/api/admin/equipment/:id", requireAdmin, async (c) => {
   if ("name" in body) {
     const name = requiredText(body.name);
     if (name === null) return c.json({ error: "名前は空にできません" }, 400);
+    const nameError = lengthError({ name });
+    if (nameError) return c.json({ error: nameError }, 400);
     sets.push("name = ?");
     values.push(name);
   }
   if ("category" in body) {
     const category = requiredText(body.category);
     if (category === null) return c.json({ error: "種類は空にできません" }, 400);
+    const categoryError = lengthError({ category });
+    if (categoryError) return c.json({ error: categoryError }, 400);
     sets.push("category = ?");
     values.push(category);
   }
@@ -465,6 +472,8 @@ adminRoutes.patch("/api/admin/equipment/:id", requireAdmin, async (c) => {
   if ("note" in body) {
     const note = optionalText(body.note);
     if (note === INVALID) return c.json({ error: "備考は文字列で指定してください" }, 400);
+    const noteError = lengthError({ note });
+    if (noteError) return c.json({ error: noteError }, 400);
     sets.push("note = ?");
     values.push(note);
   }
