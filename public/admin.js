@@ -37,6 +37,10 @@
     openEditors: {},
     // 編集欄を開いている部員の ID（同上）
     openMembers: {},
+    // 追加フォームで選んだ写真（縮小済みの Blob になる Promise）。選んでいなければ null
+    addPhoto: null,
+    // 追加フォームの写真プレビュー用の URL（差し替え・リセット時に破棄する）
+    addPhotoUrl: null,
     // 部員の「借りられない機材」の選択肢に使う
     equipmentItems: null,
     categories: null,
@@ -380,6 +384,9 @@
     form.appendChild(labelled("名前", textInput("name", item.name)));
     form.appendChild(labelled("種類", textInput("category", item.category)));
     form.appendChild(labelled("備考", textInput("note", item.note || "")));
+    var refInput = textInput("reference_url", item.reference_url || "");
+    refInput.type = "url";
+    form.appendChild(labelled("参照URL（任意）", refInput));
     form.appendChild(labelled("状態", conditionSelect(condition)));
 
     var save = make("button", "btn btn-primary", "保存する");
@@ -466,12 +473,49 @@
     return field.value.trim();
   }
 
+  // 写真の選択を捨てる（プレビューも消す）
+  function clearAddPhoto() {
+    state.addPhoto = null;
+    if (state.addPhotoUrl) {
+      URL.revokeObjectURL(state.addPhotoUrl);
+      state.addPhotoUrl = null;
+    }
+    el.photoPreview.removeAttribute("src");
+    el.photoPreview.hidden = true;
+  }
+
   function resetAddForm() {
     el.addForm.reset();
+    clearAddPhoto();
     toggleNewCategory(false);
   }
 
-  // 追加フォーム
+  // 追加フォームで写真を選んだら、その場で縮小してプレビューを出す。
+  // 縮小に失敗したら選び直させる（機材はまだ作らない）
+  function onAddPhotoChange(e) {
+    var input = e.target;
+    if (input.id !== "equipment-photo") return;
+    var file = input.files && input.files[0];
+    clearAddPhoto();
+    if (!file) return;
+
+    var pending = shrinkImage(file);
+    state.addPhoto = pending;
+    pending.then(function (blob) {
+      if (state.addPhoto !== pending) return; // 選び直された後の古い結果は捨てる
+      state.addPhotoUrl = URL.createObjectURL(blob);
+      el.photoPreview.src = state.addPhotoUrl;
+      el.photoPreview.hidden = false;
+    }, function (err) {
+      if (state.addPhoto !== pending) return;
+      clearAddPhoto();
+      input.value = "";
+      showToast(err.message, "error");
+    });
+  }
+
+  // 追加フォーム。機材を作ってから、写真があれば作られた機材へ送る。
+  // 写真だけの失敗は全体の失敗にせず、機材は作成済みとして警告を出す。
   function onAddSubmit(e) {
     e.preventDefault();
     if (state.busy) return;
@@ -480,7 +524,8 @@
       id: readField(form, "id"), // 空欄ならサーバーが自動で割り当てる
       name: readField(form, "name"),
       category: readCategory(form),
-      note: readField(form, "note")
+      note: readField(form, "note"),
+      reference_url: readField(form, "reference_url")
     };
     if (body.id && !ID_PATTERN.test(body.id)) {
       return showToast("機材 ID は半角英数字と - _ の 1〜32 文字で入力してください。", "error");
@@ -488,19 +533,48 @@
     if (!body.name) return showToast("名前を入力してください。", "error");
     if (!body.category) return showToast("種類を入力してください。", "error");
 
-    runAction({
-      method: "POST",
-      path: "/api/admin/equipment",
-      body: body,
-      success: function (row) {
-        return "「" + row.name + "」を追加しました（ID: " + row.id + "）。";
-      },
-      onSuccess: resetAddForm,
-      reload: function () {
+    state.busy = true;
+    setBusy(true);
+
+    var created = null;
+    var hasPhoto = !!state.addPhoto;
+    // 写真は縮小が終わってから送る（縮小に失敗したら機材は作らない）
+    (state.addPhoto || Promise.resolve(null))
+      .then(function (blob) {
+        return api("/api/admin/equipment", { method: "POST", body: body }).then(function (row) {
+          created = row;
+          if (!blob) return null;
+          return api("/api/admin/equipment/" + encodeURIComponent(row.id) + "/image", {
+            method: "PUT",
+            rawBody: blob,
+            contentType: "image/jpeg"
+          }).then(function () {
+            return null;
+          }, function (err) {
+            if (err.status === 401) throw err;
+            return err.userMessage; // 写真だけの失敗は警告として返す
+          });
+        });
+      })
+      .then(function (photoWarning) {
+        var text = "「" + created.name + "」を追加しました（ID: " + created.id + "）。";
+        state.imageVersion = String(Date.now());
+        resetAddForm();
+        if (photoWarning) {
+          showToast(text + "写真は保存できませんでした：" + photoWarning + " 一覧の「画像を選ぶ」から登録し直してください。", "error");
+        } else {
+          showToast(hasPhoto ? text + "写真も保存しました。" : text, "ok");
+        }
         // 新しい種類が増えていることがあるので、選択肢も読み直す
         return Promise.all([loadEquipment(), loadCategories()]);
-      }
-    });
+      }, function (err) {
+        if (err.status === 401) return showGuest(SESSION_EXPIRED);
+        showToast(err.userMessage || err.message, "error");
+      })
+      .then(function () {
+        state.busy = false;
+        setBusy(false);
+      });
   }
 
   // 機材の編集・保存（各行のフォーム）
@@ -514,6 +588,7 @@
       name: readField(form, "name"),
       category: readField(form, "category"),
       note: readField(form, "note"),
+      reference_url: readField(form, "reference_url"),
       condition: readField(form, "condition")
     };
     if (!body.name) return showToast("名前を入力してください。", "error");
@@ -921,6 +996,7 @@
     el.addForm = $("equipment-form");
     el.categoryNewField = $("category-new-field");
     el.categoryNew = $("category-new");
+    el.photoPreview = $("equipment-photo-preview");
     el.equipmentStatus = $("equipment-status");
     el.equipmentList = $("equipment-list");
     el.membersStatus = $("members-status");
@@ -933,6 +1009,7 @@
     el.memberForm.addEventListener("submit", onMemberAddSubmit);
     el.addForm.addEventListener("submit", onAddSubmit);
     el.addForm.addEventListener("change", onCategoryChange);
+    el.addForm.addEventListener("change", onAddPhotoChange);
     el.equipmentList.addEventListener("submit", onEquipmentSave);
     el.equipmentList.addEventListener("click", onEquipmentClick);
     el.equipmentList.addEventListener("change", onImageChange);

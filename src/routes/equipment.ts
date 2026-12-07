@@ -10,6 +10,8 @@ type EquipmentRow = {
   category: string;
   condition: "available" | "repair" | "retired";
   note: string | null;
+  // 参照URL（未設定は NULL）。
+  reference_url: string | null;
   // 画像があれば 1、なければ 0（SQLite の真偽値）。画像本体は含めない。
   has_image: number;
   // ログイン中の部員がこの機材（または種類）を貸出禁止されていれば 1。
@@ -56,7 +58,7 @@ equipmentRoutes.get("/api/equipment", requireAuth, async (c) => {
   // 未返却の貸出は機材ごとに高々 1 件（部分ユニークインデックス）なので、JOIN で行が増えない。
   // 次の予約は機材ごとに 1 件（今日以降に終わる有効な予約の中で最も早いもの）を相関サブクエリで取る。
   const { results } = await c.env.DB.prepare(
-    `SELECT e.id, e.name, e.category, e.condition, e.note,
+    `SELECT e.id, e.name, e.category, e.condition, e.note, e.reference_url,
             (e.image_data IS NOT NULL) AS has_image,
             EXISTS (SELECT 1 FROM member_bans b
                     WHERE b.member_id = ? AND (b.equipment_id = e.id OR b.category = e.category)) AS restricted,
