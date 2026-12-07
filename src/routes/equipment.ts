@@ -10,6 +10,7 @@ import {
   readObject,
   requiredText,
 } from "../lib/equipment-create";
+import { purgeTemporaryEquipment } from "../lib/temporary-equipment";
 import type { AppEnv } from "../types";
 
 type EquipmentRow = {
@@ -200,7 +201,8 @@ equipmentRoutes.post("/api/equipment/temporary", requireAuth, async (c) => {
 });
 
 // 部員が作った一時的な機材を削除する。削除できるのは作成者本人と管理者だけ。
-// 貸出中・有効な予約がある機材は削除できない。貸出・予約の履歴（外部キー）が残る機材も消せないので 409。
+// 貸出中・有効な予約がある機材は削除できない（管理者でも 409）。貸出・予約の履歴があると、作成者本人は消せないので 409。
+// 管理者は履歴と禁止設定を先に消してから機材を消す（purgeTemporaryEquipment）。
 // 通常の機材（temporary = 0）はこの API では消せない（404）。
 equipmentRoutes.delete("/api/equipment/temporary/:id", requireAuth, async (c) => {
   const me = c.get("member");
@@ -228,22 +230,14 @@ equipmentRoutes.delete("/api/equipment/temporary/:id", requireAuth, async (c) =>
     .first<{ lent: number; reserved: number; has_history: number }>();
   if (state?.lent === 1) return c.json({ error: "貸出中の機材は削除できません" }, 409);
   if (state?.reserved === 1) return c.json({ error: "予約がある機材は削除できません" }, 409);
-  if (state?.has_history === 1) {
+  // 管理者は履歴があっても消せる（履歴と禁止設定は purge で一緒に消す）。作成者本人は従来どおり履歴があると消せない。
+  if (me.is_admin !== 1 && state?.has_history === 1) {
     return c.json({ error: "貸出・予約の履歴がある機材は削除できません" }, 409);
   }
 
-  // 禁止設定を消してから機材を消す（一括で実行。D1 の batch は全部成功か全部取り消し）。
-  // 両方の文に「貸出・予約がないこと」を条件として付け、確認と削除の間に新しい貸出が入っても消さないようにする。
-  const unused = `NOT EXISTS (SELECT 1 FROM loans WHERE equipment_id = ?)
-         AND NOT EXISTS (SELECT 1 FROM reservations WHERE equipment_id = ?)`;
-  const [, deleted] = await c.env.DB.batch([
-    c.env.DB.prepare(
-      `DELETE FROM member_bans WHERE equipment_id = ?
-         AND EXISTS (SELECT 1 FROM equipment WHERE id = ? AND temporary = 1 AND ${unused})`,
-    ).bind(id, id, id, id),
-    c.env.DB.prepare(`DELETE FROM equipment WHERE id = ? AND temporary = 1 AND ${unused}`).bind(id, id, id),
-  ]);
-  if (deleted.meta.changes === 0) {
+  // 履歴・禁止設定・機材を一括で消す。貸出中・有効な予約がないことは purge の各文でも確認される。
+  const deleted = await purgeTemporaryEquipment(c.env.DB, id, today);
+  if (!deleted) {
     return c.json({ error: "状態が変わったため削除できませんでした。もう一度お試しください。" }, 409);
   }
   return c.json({ ok: true });

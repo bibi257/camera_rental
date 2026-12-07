@@ -464,7 +464,7 @@
     el.tempName.focus();
   }
 
-  // 登録できたら一覧を読み直し、作った機材を選択状態にする（そのまま借りる手続きに進める）
+  // 登録できたら一覧を読み直し、作った機材だけの貸出シートをそのまま開く（「1点だけ借りる」と同じ流れ）
   function submitTemp(e) {
     e.preventDefault();
     if (state.busy) return;
@@ -486,7 +486,12 @@
       el.tempSheet.close();
       showToast("「" + item.name + "」を登録しました。", "ok");
       return loadEquipment().then(function () {
-        togglePick(item.id, item.name, "available");
+        // 「1点だけ借りる」と同じく、その 1 点だけを選んだ状態で貸出シートを開く。やめても機材は残る
+        state.selected = [{ id: item.id, name: item.name, status: "available" }];
+        state.loanFailures = {};
+        syncSelectionUI();
+        updateBar();
+        openLoanSheet(el.tempOpen);
       });
     }, function (err) {
       state.busy = false;
