@@ -431,12 +431,10 @@
     if (n === 0 && hadFocus) el.listHeading.focus();
   }
 
-  // 一覧のトグルと枠の表示を選択状態に合わせる（カードは作り直さない）
+  // 一覧の枠の表示を選択状態に合わせる（カードは作り直さない）
   function syncSelectionUI() {
-    Array.prototype.forEach.call(el.list.querySelectorAll("button.pick"), function (b) {
-      var on = isSelected(b.dataset.equipmentId);
-      b.setAttribute("aria-pressed", String(on));
-      b.parentNode.classList.toggle("is-selected", on);
+    Array.prototype.forEach.call(el.list.querySelectorAll("li.is-selectable"), function (card) {
+      card.classList.toggle("is-selected", isSelected(card.dataset.equipmentId));
     });
   }
 
@@ -483,7 +481,7 @@
 
   function actionButton(item) {
     if (item.status === "available" && !item.restricted) {
-      var b = make("button", "btn btn-primary", "1点を借りる");
+      var b = make("button", "btn btn-primary", "1点借りる");
       b.type = "button";
       b.setAttribute("aria-label", item.name + "を借りる");
       b.dataset.action = "borrow";
@@ -496,22 +494,6 @@
       return returnButton(item.loan_id, item.name);
     }
     return null;
-  }
-
-  // 選択トグル（カード右上・44px）。ラベルは ID を含めて固定し、状態は aria-pressed で伝える
-  function pickButton(item) {
-    var b = make("button", "pick");
-    b.type = "button";
-    b.setAttribute("aria-label", item.id + " を選ぶ");
-    b.setAttribute("aria-pressed", String(isSelected(item.id)));
-    b.dataset.action = "pick";
-    b.dataset.equipmentId = item.id;
-    b.dataset.name = item.name;
-    b.dataset.status = item.status;
-    var mark = make("span", "pick-mark");
-    mark.setAttribute("aria-hidden", "true");
-    b.appendChild(mark);
-    return b;
   }
 
   // 写真なしの枠（ファインダーの四隅。四隅のうち2つは疑似要素、残りは下の span）
@@ -560,8 +542,11 @@
 
     li.appendChild(item.has_image ? cardImage(item) : photoNone());
     if (selectable(item.status) && !item.restricted) {
-      li.appendChild(pickButton(item));
-      li.classList.add("is-selectable"); // カードのタップでも選べる目印
+      // カードのタップで選ぶ。選択に必要な値はカード自身の dataset に持たせる
+      li.classList.add("is-selectable");
+      li.dataset.equipmentId = item.id;
+      li.dataset.name = item.name;
+      li.dataset.status = item.status;
     }
 
     var body = make("div", "card-body");
@@ -1197,9 +1182,7 @@
     if (!card) return;
     if (e.target.closest(CARD_INTERACTIVE)) return;
     if (state.busy) return;
-    var pick = card.querySelector("button.pick");
-    if (!pick) return;
-    togglePick(pick.dataset.equipmentId, pick.dataset.name, pick.dataset.status);
+    togglePick(card.dataset.equipmentId, card.dataset.name, card.dataset.status);
   }
 
   function onAppClick(e) {
@@ -1210,7 +1193,7 @@
     }
     if (btn.disabled) return;
     // 送信中は「借りる」と選択の切り替えを受け付けない（応答が別の選択に混ざるのを防ぐ）
-    if (state.busy && (btn.dataset.action === "borrow" || btn.dataset.action === "pick")) return;
+    if (state.busy && btn.dataset.action === "borrow") return;
 
     if (btn.dataset.action === "borrow") {
       // 「借りる」は、その 1 点だけを選んだ状態で詳細シートを開く
@@ -1219,8 +1202,6 @@
       syncSelectionUI();
       updateBar();
       openLoanSheet(btn);
-    } else if (btn.dataset.action === "pick") {
-      togglePick(btn.dataset.equipmentId, btn.dataset.name, btn.dataset.status);
     } else if (btn.dataset.action === "return") {
       runAction("/api/loans/" + encodeURIComponent(btn.dataset.loanId) + "/return", undefined,
         "「" + btn.dataset.name + "」を返却しました。", btn);

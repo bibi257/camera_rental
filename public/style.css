@@ -729,52 +729,6 @@ main {
   opacity: 0.55;
 }
 
-/* ---------- 選択の丸（カード右上・44px 四方） ---------- */
-
-.pick {
-  position: absolute;
-  top: var(--sp-1);
-  right: var(--sp-1);
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--accent-ink);
-  cursor: pointer;
-}
-
-/* 未選択：細い丸。選択中：柿の丸の塗りつぶし（チェックマークは出さず、選択はカードの枠の光で示す） */
-.pick::before {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 50%;
-  background: var(--sticky);
-  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-
-.pick:hover::before {
-  border-color: var(--text);
-}
-
-.pick[aria-pressed="true"]::before {
-  background: var(--accent);
-  border-color: var(--accent-ink);
-  animation: pick-pop var(--dur-base) var(--ease-out);
-}
-
-/* チェックマークは出さない（DOM には残すが、CSS で隠す） */
-.pick-mark {
-  display: none;
-}
-
 /* 選べるカードは全体がタップ可能（カードのタップで選択/解除） */
 .card.is-selectable {
   cursor: pointer;
@@ -1676,28 +1630,13 @@ body.has-selection main {
   }
 }
 
-@keyframes pick-pop {
-  0% {
-    transform: scale(0.8);
-  }
-  60% {
-    transform: scale(1.12);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .btn,
-  .pick::before,
-  .pick-mark,
   .chip {
     transition: none;
   }
 
-  /* 選んだ弾みと成功の印は、動かずに最終形で出す。読み込みのスピナーは残す（処理中の表示に必要） */
-  .pick[aria-pressed="true"]::before,
+  /* 成功の印は、動かずに最終形で出す。読み込みのスピナーは残す（処理中の表示に必要） */
   .btn.is-done::before {
     animation: none;
   }
