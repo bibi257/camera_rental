@@ -1,4 +1,3 @@
-import type { Context } from "hono";
 import { Hono } from "hono";
 import { requireAdmin } from "../middleware/auth";
 import { daysBetween, jstToday } from "../lib/dates";
@@ -11,6 +10,17 @@ import {
 } from "../lib/equipment-image";
 import { REFERENCE_URL_ERROR, REFERENCE_URL_INVALID, parseReferenceUrl } from "../lib/reference-url";
 import { FALLBACK_CATEGORY, ensureCategory, ensureCategoryStatement, listCategories } from "../lib/categories";
+import {
+  EQUIPMENT_COLUMNS,
+  INVALID,
+  type EquipmentRow,
+  insertEquipment,
+  insertEquipmentAutoId,
+  isUniqueViolation,
+  optionalText,
+  readObject,
+  requiredText,
+} from "../lib/equipment-create";
 import { notifyReturn, parseId, sendInBackground } from "./loans";
 import type { AppEnv } from "../types";
 
@@ -20,18 +30,6 @@ import type { AppEnv } from "../types";
 const CONDITIONS = new Set(["available", "repair", "retired"]);
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
-const INVALID = Symbol("invalid");
-
-type EquipmentRow = {
-  id: string;
-  name: string;
-  category: string;
-  condition: string;
-  note: string | null;
-  reference_url: string | null;
-  created_at: string;
-  updated_at: string;
-};
 
 type LoanRow = {
   id: number;
@@ -41,88 +39,6 @@ type LoanRow = {
   returned_at: string | null;
   returned_by_member_id: number | null;
 };
-
-type JsonObject = Record<string, unknown>;
-
-// JSON のオブジェクトだけ受け付ける。それ以外（配列・文字列・不正な JSON）は null。
-async function readObject(c: Context<AppEnv>): Promise<JsonObject | null> {
-  const body: unknown = await c.req.json().catch(() => null);
-  if (body === null || typeof body !== "object" || Array.isArray(body)) return null;
-  return body as JsonObject;
-}
-
-// 空白を除いて 1 文字以上の文字列。それ以外は null。
-function requiredText(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
-}
-
-// 任意の文字列。未指定・null・空白だけは null（DB は NULL）。文字列以外は INVALID。
-function optionalText(value: unknown): string | null | typeof INVALID {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== "string") return INVALID;
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
-}
-
-// 種類 → 機材 ID の接頭辞。一覧にない種類は EQ。Map を使い、Object の継承プロパティを引かないようにする。
-const CATEGORY_PREFIX = new Map<string, string>([
-  ["カメラ", "CAM"],
-  ["レンズ", "LEN"],
-  ["三脚", "TRI"],
-  ["カメラバッグ", "BAG"],
-  ["カメラバック", "BAG"],
-  ["フィルター", "FLT"],
-  ["ストロボ", "STR"],
-  ["SDカード", "SD"],
-]);
-const DEFAULT_ID_PREFIX = "EQ";
-// 自動割り当てで主キーが競合したときの試行回数（最初の 1 回を含む）。
-const AUTO_ID_ATTEMPTS = 3;
-
-// 接頭辞で始まる既存 ID の数値部分の最大値（なければ 0）。
-async function maxNumberWithPrefix(db: D1Database, prefix: string): Promise<number> {
-  const { results } = await db
-    .prepare("SELECT id FROM equipment WHERE substr(id, 1, ?) = ?")
-    .bind(prefix.length, prefix)
-    .all<{ id: string }>();
-  let max = 0;
-  for (const row of results) {
-    const digits = /^\d+/.exec(row.id.slice(prefix.length));
-    if (digits) max = Math.max(max, Number(digits[0]));
-  }
-  return max;
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return err instanceof Error && err.message.includes("UNIQUE constraint failed");
-}
-
-// 機材を 1 件作る（condition は available）。作成できなければ null。主キー競合は例外のまま投げる。
-async function insertEquipment(
-  db: D1Database,
-  id: string,
-  name: string,
-  category: string,
-  note: string | null,
-  referenceUrl: string | null,
-): Promise<EquipmentRow | null> {
-  const row = await db
-    .prepare(
-      `INSERT INTO equipment (id, name, category, condition, note, reference_url)
-       VALUES (?, ?, ?, ?, ?, ?)
-       RETURNING ${EQUIPMENT_COLUMNS}`,
-    )
-    .bind(id, name, category, "available", note, referenceUrl)
-    .first<EquipmentRow>();
-  // 新しい種類名なら、種類の台帳の末尾に加える。
-  if (row) await ensureCategory(db, category);
-  return row;
-}
-
-// 機材の応答に含める列（保管場所 location は画面と API から外した）。
-const EQUIPMENT_COLUMNS = "id, name, category, condition, note, reference_url, created_at, updated_at";
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -490,8 +406,7 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
     if (existing) return c.json({ error: "この機材 ID はすでに登録されています" }, 409);
 
     try {
-      const row = await insertEquipment(c.env.DB, id, name, category, note, referenceUrl);
-      if (!row) return c.json({ error: "サーバーエラーが発生しました" }, 500);
+      const row = await insertEquipment(c.env.DB, id, { name, category, note, referenceUrl });
       return c.json(row, 201);
     } catch (err) {
       // 事前チェックの後に同じ ID が登録された競合。
@@ -502,24 +417,15 @@ adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
     }
   }
 
-  // 自動割り当て: 接頭辞付きの既存 ID の最大番号 + 1 から始め、競合したら番号を進めて再試行する。
-  const prefix = CATEGORY_PREFIX.get(category) ?? DEFAULT_ID_PREFIX;
-  let next = (await maxNumberWithPrefix(c.env.DB, prefix)) + 1;
-  for (let attempt = 0; attempt < AUTO_ID_ATTEMPTS; attempt++) {
-    const id = `${prefix}${String(next).padStart(3, "0")}`;
-    try {
-      const row = await insertEquipment(c.env.DB, id, name, category, note, referenceUrl);
-      if (!row) return c.json({ error: "サーバーエラーが発生しました" }, 500);
-      return c.json(row, 201);
-    } catch (err) {
-      if (!isUniqueViolation(err)) throw err;
-      next += 1;
-    }
+  // 自動割り当て（接頭辞と連番。競合時の再試行は共通処理）。
+  const row = await insertEquipmentAutoId(c.env.DB, { name, category, note, referenceUrl });
+  if (!row) {
+    return c.json(
+      { error: "機材 ID を自動で割り当てられませんでした。ID を指定してもう一度お試しください。" },
+      409,
+    );
   }
-  return c.json(
-    { error: "機材 ID を自動で割り当てられませんでした。ID を指定してもう一度お試しください。" },
-    409,
-  );
+  return c.json(row, 201);
 });
 
 // 機材の部分更新。送られた項目だけを変更する（廃棄は condition=retired で表す。削除はしない）。

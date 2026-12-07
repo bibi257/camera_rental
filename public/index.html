@@ -66,6 +66,9 @@
       <section class="block" aria-labelledby="list-heading">
         <h2 id="list-heading" class="block-title" tabindex="-1">機材一覧</h2>
         <div id="chips" class="chips" role="group" aria-label="種類で絞り込み"></div>
+        <div class="temp-add">
+          <button id="temp-open-btn" type="button" class="btn btn-ghost">一時的な機材を追加</button>
+        </div>
         <p id="list-status" class="status-text" hidden></p>
         <ul id="equipment-list" class="stack" hidden></ul>
       </section>
@@ -128,6 +131,34 @@
       </div>
 
       <button id="loan-submit-btn" type="submit" class="btn btn-primary btn-block">1点借りる</button>
+    </form>
+  </dialog>
+
+  <dialog id="temp-sheet" class="sheet" aria-labelledby="temp-sheet-title">
+    <form id="temp-form" class="sheet-body" novalidate>
+      <div class="sheet-head">
+        <h2 id="temp-sheet-title" class="sheet-title" tabindex="-1">一時的な機材を追加</h2>
+        <button id="temp-close-btn" type="button" class="btn btn-ghost">閉じる</button>
+      </div>
+      <p id="temp-error" class="sheet-error" role="alert" hidden></p>
+
+      <p class="field-hint">種類は「その他」になります。登録したら、そのまま借りる手続きに進めます。</p>
+
+      <div class="sheet-field">
+        <label class="field">
+          <span>名前（必須）</span>
+          <input id="temp-name" type="text" autocomplete="off">
+        </label>
+      </div>
+
+      <div class="sheet-field">
+        <label class="field">
+          <span>備考（任意）</span>
+          <textarea id="temp-note" rows="3"></textarea>
+        </label>
+      </div>
+
+      <button id="temp-submit-btn" type="submit" class="btn btn-primary btn-block">登録する</button>
     </form>
   </dialog>
 

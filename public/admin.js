@@ -367,7 +367,10 @@
     var li = make("li", "card card-" + item.status);
 
     var head = make("div", "card-head");
-    head.appendChild(make("h3", "card-name", item.name));
+    var cardName = make("h3", "card-name", item.name);
+    // 部員が作った一時的な機材には「一時」の印（それ以外は従来どおり）
+    if (item.temporary) cardName.appendChild(make("span", "badge badge-temp", "一時"));
+    head.appendChild(cardName);
     head.appendChild(make("span", "badge badge-" + item.status, STATUS_LABEL[item.status] || item.status));
     li.appendChild(head);
 

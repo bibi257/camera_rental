@@ -34,6 +34,7 @@
   var el = {};
   var dueSheetField = null;  // 返却日変更シートの返却日（bindDueField の戻り値）
   var state = {
+    meId: null,        // ログイン中の部員 ID（自分が作った一時的な機材の判定用）
     category: "",
     categoriesLoaded: false,
     items: null,       // 直近の機材一覧（読み込み失敗時は null）
@@ -279,6 +280,7 @@
     el.guestMessage.hidden = true;
     el.userArea.hidden = false;
     el.userName.textContent = me && me.name ? me.name + "さん" : "";
+    state.meId = me && typeof me.id === "number" ? me.id : null;
     // 管理リンクは管理者にだけ見せる（権限の判定は管理 API 側で行う）
     el.adminLink.hidden = !(me && me.is_admin);
     el.app.hidden = false;
@@ -451,6 +453,92 @@
     });
   }
 
+  // ---------- 一時的な機材（部員が作る。種類は「その他」に固定） ----------
+
+  function openTempSheet(opener) {
+    if (state.busy || el.tempSheet.open) return;
+    state.opener = opener || null;
+    el.tempForm.reset();
+    setStatus(el.tempError, "");
+    el.tempSheet.showModal();
+    el.tempName.focus();
+  }
+
+  // 登録できたら一覧を読み直し、作った機材を選択状態にする（そのまま借りる手続きに進める）
+  function submitTemp(e) {
+    e.preventDefault();
+    if (state.busy) return;
+
+    var name = el.tempName.value.trim();
+    if (!name) {
+      setStatus(el.tempError, "名前を入力してください。");
+      el.tempName.focus();
+      return;
+    }
+    var note = el.tempNote.value.trim();
+
+    state.busy = true;
+    setStatus(el.tempError, "");
+    withFeedback(el.tempSubmit, function () {
+      return api("/api/equipment/temporary", { method: "POST", body: { name: name, note: note } });
+    }).then(function (item) {
+      state.busy = false;
+      el.tempSheet.close();
+      showToast("「" + item.name + "」を登録しました。", "ok");
+      return loadEquipment().then(function () {
+        togglePick(item.id, item.name, "available");
+      });
+    }, function (err) {
+      state.busy = false;
+      if (isAuthError(err)) return showGuest(SESSION_EXPIRED);
+      setStatus(el.tempError, err.userMessage || SERVER_ERROR);
+    });
+  }
+
+  // 自分が作った一時的な機材を削除する（サーバーで作成者か管理者か、貸出・予約がないかを確認する）
+  function deleteTemp(btn) {
+    if (state.busy) return;
+    var name = btn.dataset.name;
+    if (!window.confirm("「" + name + "」を削除します。よろしいですか？")) return;
+
+    var id = btn.dataset.equipmentId;
+    state.busy = true;
+    setBusy(true);
+    withFeedback(btn, function () {
+      return api("/api/equipment/temporary/" + encodeURIComponent(id), { method: "DELETE" });
+    }).then(function () {
+      removeSelected(id);
+      showToast("「" + name + "」を削除しました。", "ok");
+      return loadAll();
+    }, function (e) {
+      if (isAuthError(e)) return showGuest(SESSION_EXPIRED);
+      showToast(e.userMessage, "error");
+    }).then(function () {
+      state.busy = false;
+      setBusy(false);
+    });
+  }
+
+  // 「一時」の印（機材カードの名前の横）
+  function tempTag() {
+    var tag = make("span", "badge badge-temp", "一時");
+    tag.title = "一時的な機材（部員が登録した機材）";
+    return tag;
+  }
+
+  // 削除ボタン。自分が作った一時的な機材で、貸出中でも予約ありでもないものだけ出す
+  function deleteButton(item) {
+    if (!item.temporary || item.created_by !== state.meId) return null;
+    if (item.loan_id !== null || item.next_reservation !== null) return null;
+    var b = make("button", "btn btn-ghost", "削除");
+    b.type = "button";
+    b.setAttribute("aria-label", item.name + "を削除");
+    b.dataset.action = "delete-temp";
+    b.dataset.equipmentId = item.id;
+    b.dataset.name = item.name;
+    return b;
+  }
+
   // ---------- 一覧・自分の貸出の描画 ----------
 
   // 状態は色ではなく形と文字で示す（形は CSS で描く。フォントに無い字形を使わないため）
@@ -565,7 +653,9 @@
     var body = make("div", "card-body");
 
     var head = make("div", "card-head");
-    head.appendChild(make("h3", "card-name", item.name));
+    var cardName = make("h3", "card-name", item.name);
+    if (item.temporary) cardName.appendChild(tempTag());
+    head.appendChild(cardName);
     // 貸出禁止の機材は「貸出可能」と出さない（破線の判子で「借りられません」）
     if (item.restricted && item.status === "available") {
       var stamp = badge("restricted");
@@ -607,6 +697,8 @@
 
     var action = actionButton(item);
     if (action) body.appendChild(action);
+    var remove = deleteButton(item);
+    if (remove) body.appendChild(remove);
 
     li.appendChild(body);
     return li;
@@ -1235,6 +1327,8 @@
     } else if (btn.dataset.action === "pickup") {
       runAction("/api/reservations/" + encodeURIComponent(btn.dataset.reservationId) + "/pickup", undefined,
         "「" + btn.dataset.name + "」を借りました（返却 " + formatDueLabel(btn.dataset.due) + "）。", btn);
+    } else if (btn.dataset.action === "delete-temp") {
+      deleteTemp(btn);
     } else if (btn.dataset.action === "cancel-res") {
       if (!window.confirm(btn.dataset.name + " の予約（" + btn.dataset.period + "）を取り消しますか？")) return;
       runAction("/api/reservations/" + encodeURIComponent(btn.dataset.reservationId) + "/cancel", undefined,
@@ -1309,6 +1403,15 @@
     el.dueSuggest = $("due-suggest-btn");
     el.dueSubmit = $("due-submit-btn");
 
+    el.tempOpen = $("temp-open-btn");
+    el.tempSheet = $("temp-sheet");
+    el.tempForm = $("temp-form");
+    el.tempName = $("temp-name");
+    el.tempNote = $("temp-note");
+    el.tempError = $("temp-error");
+    el.tempClose = $("temp-close-btn");
+    el.tempSubmit = $("temp-submit-btn");
+
     dueSheetField = bindDueField(el.dueInput, el.dueHint, el.dueQuick, el.dueError);
 
     el.logout.addEventListener("click", logout);
@@ -1363,6 +1466,17 @@
       if (!state.busy) el.dueSheet.close();
     });
     el.dueForm.addEventListener("submit", submitDue);
+
+    el.tempOpen.addEventListener("click", function () { openTempSheet(el.tempOpen); });
+    el.tempSheet.addEventListener("close", onSheetClosed);
+    // 送信中は Esc でも閉じさせない（応答が返ってから閉じる）
+    el.tempSheet.addEventListener("cancel", function (e) {
+      if (state.busy) e.preventDefault();
+    });
+    el.tempClose.addEventListener("click", function () {
+      if (!state.busy) el.tempSheet.close();
+    });
+    el.tempForm.addEventListener("submit", submitTemp);
     el.dueSuggest.addEventListener("click", function () {
       dueSheetField.set(el.dueSuggest.dataset.due);
     });
