@@ -377,6 +377,20 @@
     delete state.loanFailures[id];
   }
 
+  // 選択の付け外し（選択ボタンとカードのタップの両方から使う）。上限超過はトーストのみ
+  function togglePick(id, name, status) {
+    if (isSelected(id)) {
+      removeSelected(id);
+    } else if (state.selected.length >= MAX_ITEMS) {
+      showToast("一度に選べるのは" + MAX_ITEMS + "点までです。", "error");
+      return;
+    } else {
+      state.selected.push({ id: id, name: name, status: status });
+    }
+    syncSelectionUI();
+    updateBar();
+  }
+
   function itemById(id) {
     var items = state.items || [];
     for (var i = 0; i < items.length; i++) {
@@ -417,12 +431,10 @@
     if (n === 0 && hadFocus) el.listHeading.focus();
   }
 
-  // 一覧のトグルと枠の表示を選択状態に合わせる（カードは作り直さない）
+  // 一覧の枠の表示を選択状態に合わせる（カードは作り直さない）
   function syncSelectionUI() {
-    Array.prototype.forEach.call(el.list.querySelectorAll("button.pick"), function (b) {
-      var on = isSelected(b.dataset.equipmentId);
-      b.setAttribute("aria-pressed", String(on));
-      b.parentNode.classList.toggle("is-selected", on);
+    Array.prototype.forEach.call(el.list.querySelectorAll("li.is-selectable"), function (card) {
+      card.classList.toggle("is-selected", isSelected(card.dataset.equipmentId));
     });
   }
 
@@ -469,7 +481,7 @@
 
   function actionButton(item) {
     if (item.status === "available" && !item.restricted) {
-      var b = make("button", "btn btn-primary", "借りる");
+      var b = make("button", "btn btn-primary", "1点だけ借りる");
       b.type = "button";
       b.setAttribute("aria-label", item.name + "を借りる");
       b.dataset.action = "borrow";
@@ -482,22 +494,6 @@
       return returnButton(item.loan_id, item.name);
     }
     return null;
-  }
-
-  // 選択トグル（カード右上・44px）。ラベルは ID を含めて固定し、状態は aria-pressed で伝える
-  function pickButton(item) {
-    var b = make("button", "pick");
-    b.type = "button";
-    b.setAttribute("aria-label", item.id + " を選ぶ");
-    b.setAttribute("aria-pressed", String(isSelected(item.id)));
-    b.dataset.action = "pick";
-    b.dataset.equipmentId = item.id;
-    b.dataset.name = item.name;
-    b.dataset.status = item.status;
-    var mark = make("span", "pick-mark");
-    mark.setAttribute("aria-hidden", "true");
-    b.appendChild(mark);
-    return b;
   }
 
   // 写真なしの枠（ファインダーの四隅。四隅のうち2つは疑似要素、残りは下の span）
@@ -545,7 +541,13 @@
     if (isSelected(item.id)) li.classList.add("is-selected");
 
     li.appendChild(item.has_image ? cardImage(item) : photoNone());
-    if (selectable(item.status) && !item.restricted) li.appendChild(pickButton(item));
+    if (selectable(item.status) && !item.restricted) {
+      // カードのタップで選ぶ。選択に必要な値はカード自身の dataset に持たせる
+      li.classList.add("is-selectable");
+      li.dataset.equipmentId = item.id;
+      li.dataset.name = item.name;
+      li.dataset.status = item.status;
+    }
 
     var body = make("div", "card-body");
 
@@ -1170,11 +1172,28 @@
   // ---------- 操作の受け口 ----------
 
   // 借りる・返却・選択・返却日・予約の受け取りと取り消しは、ボタンの data-action で振り分ける
+  // カード内でタップしても選択を切り替えないクリック対象（操作のボタン・リンク・入力など）
+  var CARD_INTERACTIVE = "button, a, input, select, textarea, summary";
+
+  // 選べるカード（.is-selectable）の余白をタップしたら、その機材の選択を付け外しする。
+  // 内側のボタン等をタップした場合は何もしない（それぞれの操作に任せる）
+  function onCardTap(e) {
+    var card = e.target.closest ? e.target.closest(".card.is-selectable") : null;
+    if (!card) return;
+    if (e.target.closest(CARD_INTERACTIVE)) return;
+    if (state.busy) return;
+    togglePick(card.dataset.equipmentId, card.dataset.name, card.dataset.status);
+  }
+
   function onAppClick(e) {
     var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
-    if (!btn || btn.disabled) return;
+    if (!btn) {
+      onCardTap(e);
+      return;
+    }
+    if (btn.disabled) return;
     // 送信中は「借りる」と選択の切り替えを受け付けない（応答が別の選択に混ざるのを防ぐ）
-    if (state.busy && (btn.dataset.action === "borrow" || btn.dataset.action === "pick")) return;
+    if (state.busy && btn.dataset.action === "borrow") return;
 
     if (btn.dataset.action === "borrow") {
       // 「借りる」は、その 1 点だけを選んだ状態で詳細シートを開く
@@ -1183,18 +1202,6 @@
       syncSelectionUI();
       updateBar();
       openLoanSheet(btn);
-    } else if (btn.dataset.action === "pick") {
-      var id = btn.dataset.equipmentId;
-      if (isSelected(id)) {
-        removeSelected(id);
-      } else if (state.selected.length >= MAX_ITEMS) {
-        showToast("一度に選べるのは" + MAX_ITEMS + "点までです。", "error");
-        return;
-      } else {
-        state.selected.push({ id: id, name: btn.dataset.name, status: btn.dataset.status });
-      }
-      syncSelectionUI();
-      updateBar();
     } else if (btn.dataset.action === "return") {
       runAction("/api/loans/" + encodeURIComponent(btn.dataset.loanId) + "/return", undefined,
         "「" + btn.dataset.name + "」を返却しました。", btn);

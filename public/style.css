@@ -560,6 +560,7 @@ main {
   background: var(--sticky);
   border-radius: var(--r-sticky);
   box-shadow: var(--shadow-sticky);
+  transition: box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .card-head {
@@ -728,67 +729,16 @@ main {
   opacity: 0.55;
 }
 
-/* ---------- 選択の丸（カード右上・44px 四方） ---------- */
-
-.pick {
-  position: absolute;
-  top: var(--sp-1);
-  right: var(--sp-1);
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--accent-ink);
+/* 選べるカードは全体がタップ可能（カードのタップで選択/解除） */
+.card.is-selectable {
   cursor: pointer;
 }
 
-/* 未選択：細い丸。選択中：薄い柿の面＋濃い柿の丸と ✓ */
-.pick::before {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 50%;
-  background: var(--sticky);
-  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
-}
-
-.pick:hover::before {
-  border-color: var(--text);
-}
-
-.pick[aria-pressed="true"]::before {
-  background: var(--accent-soft);
-  border-color: var(--accent-ink);
-  animation: pick-pop var(--dur-base) var(--ease-out);
-}
-
-.pick-mark {
-  position: relative;
-  width: 11px;
-  height: 6px;
-  border-left: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(-1px) rotate(-45deg) scale(0.5);
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
-}
-
-.pick[aria-pressed="true"] .pick-mark {
-  transform: translateY(-1px) rotate(-45deg) scale(1);
-  opacity: 1;
-}
-
-/* 選んだカード：付箋の地を薄い柿にする（形は変えない） */
+/* 選んだカード：付箋の地を薄い柿にし、枠を光らせる（光は控えめに 16px） */
 .card.is-selected {
   background: var(--accent-soft);
+  box-shadow: var(--shadow-sticky), 0 0 0 2px var(--accent-ink),
+    0 0 16px color-mix(in srgb, var(--accent) 65%, transparent);
 }
 
 /* ---------- 画面下の固定バー（1 点以上選ぶと出る） ---------- */
@@ -1544,6 +1494,11 @@ body.has-selection main {
   margin-top: var(--sp-3);
 }
 
+/* 追加トグルの下の一覧は、トグルとの間隔を空ける（以前の .admin-form ~ .stack と同じ間隔） */
+.add-details ~ .stack {
+  margin-top: var(--sp-5);
+}
+
 /* 画像の操作（サムネイル・ファイル選択・削除） */
 .image-admin {
   display: grid;
@@ -1675,28 +1630,13 @@ body.has-selection main {
   }
 }
 
-@keyframes pick-pop {
-  0% {
-    transform: scale(0.8);
-  }
-  60% {
-    transform: scale(1.12);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .btn,
-  .pick::before,
-  .pick-mark,
   .chip {
     transition: none;
   }
 
-  /* 選んだ弾みと成功の印は、動かずに最終形で出す。読み込みのスピナーは残す（処理中の表示に必要） */
-  .pick[aria-pressed="true"]::before,
+  /* 成功の印は、動かずに最終形で出す。読み込みのスピナーは残す（処理中の表示に必要） */
   .btn.is-done::before {
     animation: none;
   }
