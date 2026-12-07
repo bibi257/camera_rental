@@ -775,6 +775,11 @@ main {
   display: none;
 }
 
+/* 選べるカードは全体がタップ可能（カードのタップで選択/解除） */
+.card.is-selectable {
+  cursor: pointer;
+}
+
 /* 選んだカード：付箋の地を薄い柿にし、枠を光らせる（光は控えめに 16px） */
 .card.is-selected {
   background: var(--accent-soft);
@@ -1533,6 +1538,11 @@ body.has-selection main {
 /* 追加フォームの開閉（summary にフォームがくっつかないように） */
 .add-details .admin-form {
   margin-top: var(--sp-3);
+}
+
+/* 追加トグルの下の一覧は、トグルとの間隔を空ける（以前の .admin-form ~ .stack と同じ間隔） */
+.add-details ~ .stack {
+  margin-top: var(--sp-5);
 }
 
 /* 画像の操作（サムネイル・ファイル選択・削除） */

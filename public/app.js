@@ -377,6 +377,20 @@
     delete state.loanFailures[id];
   }
 
+  // 選択の付け外し（選択ボタンとカードのタップの両方から使う）。上限超過はトーストのみ
+  function togglePick(id, name, status) {
+    if (isSelected(id)) {
+      removeSelected(id);
+    } else if (state.selected.length >= MAX_ITEMS) {
+      showToast("一度に選べるのは" + MAX_ITEMS + "点までです。", "error");
+      return;
+    } else {
+      state.selected.push({ id: id, name: name, status: status });
+    }
+    syncSelectionUI();
+    updateBar();
+  }
+
   function itemById(id) {
     var items = state.items || [];
     for (var i = 0; i < items.length; i++) {
@@ -469,7 +483,7 @@
 
   function actionButton(item) {
     if (item.status === "available" && !item.restricted) {
-      var b = make("button", "btn btn-primary", "借りる");
+      var b = make("button", "btn btn-primary", "1点を借りる");
       b.type = "button";
       b.setAttribute("aria-label", item.name + "を借りる");
       b.dataset.action = "borrow";
@@ -545,7 +559,10 @@
     if (isSelected(item.id)) li.classList.add("is-selected");
 
     li.appendChild(item.has_image ? cardImage(item) : photoNone());
-    if (selectable(item.status) && !item.restricted) li.appendChild(pickButton(item));
+    if (selectable(item.status) && !item.restricted) {
+      li.appendChild(pickButton(item));
+      li.classList.add("is-selectable"); // カードのタップでも選べる目印
+    }
 
     var body = make("div", "card-body");
 
@@ -1170,9 +1187,28 @@
   // ---------- 操作の受け口 ----------
 
   // 借りる・返却・選択・返却日・予約の受け取りと取り消しは、ボタンの data-action で振り分ける
+  // カード内でタップしても選択を切り替えないクリック対象（操作のボタン・リンク・入力など）
+  var CARD_INTERACTIVE = "button, a, input, select, textarea, summary";
+
+  // 選べるカード（.is-selectable）の余白をタップしたら、その機材の選択を付け外しする。
+  // 内側のボタン等をタップした場合は何もしない（それぞれの操作に任せる）
+  function onCardTap(e) {
+    var card = e.target.closest ? e.target.closest(".card.is-selectable") : null;
+    if (!card) return;
+    if (e.target.closest(CARD_INTERACTIVE)) return;
+    if (state.busy) return;
+    var pick = card.querySelector("button.pick");
+    if (!pick) return;
+    togglePick(pick.dataset.equipmentId, pick.dataset.name, pick.dataset.status);
+  }
+
   function onAppClick(e) {
     var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
-    if (!btn || btn.disabled) return;
+    if (!btn) {
+      onCardTap(e);
+      return;
+    }
+    if (btn.disabled) return;
     // 送信中は「借りる」と選択の切り替えを受け付けない（応答が別の選択に混ざるのを防ぐ）
     if (state.busy && (btn.dataset.action === "borrow" || btn.dataset.action === "pick")) return;
 
@@ -1184,17 +1220,7 @@
       updateBar();
       openLoanSheet(btn);
     } else if (btn.dataset.action === "pick") {
-      var id = btn.dataset.equipmentId;
-      if (isSelected(id)) {
-        removeSelected(id);
-      } else if (state.selected.length >= MAX_ITEMS) {
-        showToast("一度に選べるのは" + MAX_ITEMS + "点までです。", "error");
-        return;
-      } else {
-        state.selected.push({ id: id, name: btn.dataset.name, status: btn.dataset.status });
-      }
-      syncSelectionUI();
-      updateBar();
+      togglePick(btn.dataset.equipmentId, btn.dataset.name, btn.dataset.status);
     } else if (btn.dataset.action === "return") {
       runAction("/api/loans/" + encodeURIComponent(btn.dataset.loanId) + "/return", undefined,
         "「" + btn.dataset.name + "」を返却しました。", btn);
