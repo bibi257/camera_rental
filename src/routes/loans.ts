@@ -203,22 +203,27 @@ async function insertLoans(
   return { ok: false, failures };
 }
 
-// 貸出の通知を 1 通にまとめて送る。備考は載せない。失敗しても貸出の結果は変えない。
+// 貸出の通知を 1 通にまとめて送る。備考がある機材は「備考: …」を付ける。失敗しても貸出の結果は変えない。
 async function notifyBorrowed(env: Env, member: Member, loanIds: number[]): Promise<void> {
   try {
     const placeholders = loanIds.map(() => "?").join(", ");
     const { results } = await env.DB.prepare(
-      `SELECT e.id AS equipment_id, e.name AS equipment_name, l.due_date
+      `SELECT e.id AS equipment_id, e.name AS equipment_name, l.due_date, l.note
        FROM loans l
        JOIN equipment e ON e.id = l.equipment_id
        WHERE l.id IN (${placeholders})
        ORDER BY l.id ASC`,
     )
       .bind(...loanIds)
-      .all<{ equipment_id: string; equipment_name: string; due_date: string | null }>();
+      .all<{ equipment_id: string; equipment_name: string; due_date: string | null; note: string | null }>();
     const message = buildBorrowMessage(
       member,
-      results.map((row) => ({ id: row.equipment_id, name: row.equipment_name, due_date: row.due_date })),
+      results.map((row) => ({
+        id: row.equipment_id,
+        name: row.equipment_name,
+        due_date: row.due_date,
+        note: row.note,
+      })),
     );
     await notifyDiscord(env, message);
   } catch {
@@ -243,7 +248,7 @@ loanRoutes.post("/api/loans", requireAuth, async (c) => {
     const result = await insertLoans(c.env.DB, me.id, parsed.value, today);
     if (!result.ok) {
       return c.json(
-        { error: "借りられない機材があります。まだ何も借りていません。", failures: result.failures },
+        { error: "借りられない機材があるため、借りられませんでした。", failures: result.failures },
         409,
       );
     }
