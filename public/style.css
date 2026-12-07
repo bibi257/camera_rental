@@ -1672,6 +1672,25 @@ body.has-selection main {
   margin: 0;
 }
 
+/* 種類の管理: 名前の右に ↑ ↓ と削除 */
+.category-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.category-row > .row-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.category-actions {
+  display: flex;
+  flex: none;
+  gap: var(--sp-2);
+}
+
 .ban-list {
   margin: 0;
   padding: 0;
