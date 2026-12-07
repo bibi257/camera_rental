@@ -76,6 +76,18 @@
     return err;
   }
 
+  // 500 番台のとき、全画面のメンテナンスページに切り替える（一度だけ。開いているシートは閉じる）
+  var maintenanceShown = false;
+  function showMaintenance() {
+    if (maintenanceShown) return;
+    maintenanceShown = true;
+    Array.prototype.forEach.call(document.querySelectorAll("dialog[open]"), function (d) {
+      d.close();
+    });
+    el.maint.hidden = false;
+    el.maintReload.focus();
+  }
+
   // fetch の薄いラッパー。失敗時は status（通信失敗は null）と userMessage（API の error 文面）を持つ Error を投げる
   // body は JSON、rawBody（contentType と組で指定）は画像などのバイナリをそのまま送る
   function api(path, options) {
@@ -89,6 +101,7 @@
       init.body = opts.rawBody;
     }
     return fetch(path, init).then(function (res) {
+      if (res.status >= 500) showMaintenance();
       return res.json().catch(function () { return null; }).then(function (data) {
         if (res.ok) {
           if (data === null) throw makeError(res.status, SERVER_ERROR);
@@ -916,6 +929,9 @@
     el.deniedMessage = $("denied-message");
     el.admin = $("view-admin");
     el.toast = $("toast");
+    el.maint = $("maintenance");
+    el.maintReload = $("maint-reload");
+    el.maintReload.addEventListener("click", function () { location.reload(); });
     el.loansStatus = $("loans-status");
     el.loansList = $("loans-list");
     el.addForm = $("equipment-form");

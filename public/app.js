@@ -116,6 +116,18 @@
     return start === end ? formatDueLabel(start) : formatDueLabel(start) + "〜" + formatDueLabel(end);
   }
 
+  // 500 番台のとき、全画面のメンテナンスページに切り替える（一度だけ。開いているシートは閉じる）
+  var maintenanceShown = false;
+  function showMaintenance() {
+    if (maintenanceShown) return;
+    maintenanceShown = true;
+    Array.prototype.forEach.call(document.querySelectorAll("dialog[open]"), function (d) {
+      d.close();
+    });
+    el.maint.hidden = false;
+    el.maintReload.focus();
+  }
+
   // fetch の薄いラッパー。失敗時は status（通信失敗は null）・userMessage（日本語）・data（応答の JSON）を持つ Error を投げる
   function api(path, options) {
     var opts = options || {};
@@ -126,6 +138,7 @@
     }
     return fetch(path, init).then(
       function (res) {
+        if (res.status >= 500) showMaintenance();
         return res.json().then(
           function (data) { return { res: res, data: data }; },
           function () { return { res: res, data: null }; }
@@ -1247,6 +1260,9 @@
     el.resStatus = $("res-status");
     el.resList = $("res-list");
     el.toast = $("toast");
+    el.maint = $("maintenance");
+    el.maintReload = $("maint-reload");
+    el.maintReload.addEventListener("click", function () { location.reload(); });
 
     el.selectBar = $("select-bar");
     el.selectCount = $("select-count");
