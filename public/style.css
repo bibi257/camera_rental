@@ -1,6 +1,6 @@
 /* 機材貸出 — スマホ優先。メモ用紙と付箋の見た目（期日帳と同じ書式）
-   ・配色はクリームの地＋くすんだセージ／タンベージュ＋温かい墨色の文字
-   ・1色1役割：セージの面は主ボタンだけ。薄いセージの面＋濃いセージの文字は「選んだもの」だけ。
+   ・配色はクリームの地＋タンベージュ〜ライトブラウン＋温かい墨色の文字（緑は使わない）
+   ・1色1役割：タンベージュの面は主ボタンだけ。薄いタンの面＋濃いブラウンの文字は「選んだもの」だけ。
      赤は返却超過・失敗だけ。それ以外の状態は色を持たせず、印の形と文字で区別する
    ・文字は IBM Plex Sans JP、太さは 400 と 600 の2段だけ
    ・角は 4px（付箋・紙）・6px（ボタン・チップ・判子）・10px（欄の帯・パネル）・14px（シート）
@@ -15,43 +15,43 @@
   color-scheme: light;
 
   /* 面と文字 */
-  --bg: #f4ebda;              /* クリームベージュの地 */
-  --surface: #fffefa;
-  --paper: #fffef9;           /* 紙（一覧のパネル・シート・フォーム） */
-  --sticky: #fbf5ea;          /* 付箋（機材カード） */
-  --muted: #ebe4d8;           /* 写真の下地・無効のボタン */
-  --text: #262724;
+  --bg: #faf5ec;              /* 明るいクリームの地 */
+  --surface: #fffffd;
+  --paper: #fffffb;           /* 紙（一覧のパネル・シート・フォーム） */
+  --sticky: #fdf9f2;          /* 付箋（機材カード） */
+  --muted: #f2ece2;           /* 写真の下地・無効のボタン */
+  --text: #2d2a29;
   --text-2: #5f5852;          /* 補足 */
-  --line: #e5dccd;            /* 区切りの線（装飾） */
+  --line: #ece5d8;            /* 区切りの線（装飾） */
   --line-strong: #8a8277;     /* 枠のボタン・判子の枠（3:1 以上） */
   --rule-dotted: #8b8170;     /* 点線の罫・入力欄の下線（3:1 以上） */
 
-  /* セージ：主ボタンの面だけ／選んだものの面と文字 */
-  --accent: #a3b3a2;
-  --accent-hover: #93a592;
-  --on-accent: #1f261e;
-  --accent-soft: #e1e9db;
-  --accent-ink: #4b5c4a;
+  /* タンベージュ：主ボタンの面だけ／選んだものの面と文字（濃いブラウン） */
+  --accent: #d2b394;
+  --accent-hover: #c6a586;
+  --on-accent: #2b211b;
+  --accent-soft: #f3e3d1;
+  --accent-ink: #6e4f3a;
   --focus: var(--accent-ink);
 
-  /* 副ボタン（.btn-ghost）の面：地を一段沈めたタンベージュ。セージは使わない（主ボタン・選んだものと分ける） */
-  --ghost: #e9dfcd;
-  --ghost-hover: #e0d3bd;
+  /* 副ボタン（.btn-ghost）の面：地を一段沈めた灰みのベージュ。主ボタン・選んだもののタンより弱く */
+  --ghost: #ede4d4;
+  --ghost-hover: #e5d9c6;
 
   /* 赤：返却超過・失敗だけ */
   --danger: #a21a1b;
   --danger-bg: #ffedeb;
 
   /* 日付の帯（シートの中） */
-  --strip-date: #eef1e8;
+  --strip-date: #f7eee2;
 
   /* トースト：画面の上に出る生成りの帯 */
-  --band-bg: #fffef9;
-  --band-text: #262724;
-  --band-border: #e0d7c8;
-  --band-mark: #4b5c4a;
+  --band-bg: #fffffb;
+  --band-text: #2d2a29;
+  --band-border: #e8e0d3;
+  --band-mark: #6e4f3a;
   --band-danger: #a21a1b;
-  --backdrop: rgb(38 39 36 / 0.45);
+  --backdrop: rgb(45 42 41 / 0.45);
 
   --img-grain: url("/assets/texture/paper-grain.webp");
 
