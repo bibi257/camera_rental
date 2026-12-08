@@ -398,7 +398,14 @@ main::-webkit-scrollbar {
 }
 
 .btn-ghost {
+  background: var(--accent-soft);
+  border-color: transparent;
   color: var(--text);
+}
+
+.btn-ghost:hover {
+  border-color: transparent;
+  filter: brightness(0.97);
 }
 
 .btn:active:not(:disabled) {
