@@ -10,7 +10,8 @@ export type Env = {
   // Discord OAuth（[vars] または Secret）。値は未設定の可能性があるので、使う前に存在を確認する。
   DISCORD_CLIENT_ID: string;
   DISCORD_GUILD_ID: string;
-  MEMBER_ROLE_ID: string;
+  // 部員ロールの ID。空または未設定なら部員ロールのチェックをしない（ギルドメンバーであれば通す）。
+  MEMBER_ROLE_ID?: string;
   ADMIN_ROLE_ID: string;
   // Secret。ログや画面に出さないこと。
   DISCORD_CLIENT_SECRET: string;

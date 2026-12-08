@@ -140,11 +140,11 @@ Discord OAuth でログインします。流れは次のとおりです。
 3. `state` が Cookie と一致しなければエラー画面
 4. 認可コードをアクセストークンに交換し、`DISCORD_GUILD_ID` のサーバーのメンバー情報を取得する
 5. サーバーに参加していなければエラー画面（「部のサーバーに参加しているアカウントでログインしてください」）
-6. `MEMBER_ROLE_ID` も `ADMIN_ROLE_ID` も持っていなければエラー画面（「部員ロールがありません。管理者に確認してください」）
+6. `MEMBER_ROLE_ID` が設定されている場合のみ、`MEMBER_ROLE_ID` も `ADMIN_ROLE_ID` も持っていなければエラー画面（「部員ロールがありません。管理者に確認してください」）。`MEMBER_ROLE_ID` が空ならロールチェックはせず、サーバー参加者なら通す
 7. `members` を `discord_id` で検索し、あれば `name` と `is_admin` を更新、なければ新規作成。`is_active = 0` の部員はログインさせない（「このアカウントは無効化されています」）
 8. セッション Cookie（30 日）を発行して `/` へ 302
 
-`/auth/login` と `/auth/callback` は、`DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_GUILD_ID` / `MEMBER_ROLE_ID` / `ADMIN_ROLE_ID` / `COOKIE_SECRET` のいずれかが未設定だと「サーバー設定が未完了です」を返します。OAuth の途中で起きた失敗は、すべて日本語のエラー画面（トップへ戻るリンク付き）で返します。
+`/auth/login` と `/auth/callback` は、`DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` / `DISCORD_GUILD_ID` / `ADMIN_ROLE_ID` / `COOKIE_SECRET` のいずれかが未設定だと「サーバー設定が未完了です」を返します（`MEMBER_ROLE_ID` は任意で、空なら部員ロールのチェックをしません）。OAuth の途中で起きた失敗は、すべて日本語のエラー画面（トップへ戻るリンク付き）で返します。
 
 **Discord 側の設定（Developer Portal の OAuth2 → Redirects）**: 次の 2 つを登録します。
 
