@@ -1,7 +1,7 @@
 /* 機材貸出 — スマホ優先。メモ用紙と付箋の見た目（期日帳と同じ書式）
    ・配色は「無彩色＋アクセント1色＋意味の色」。面積の大半はベージュ寄りの温かい灰色の段階、
-     アクセントはタン〜ライトブラウン1色、意味の色は赤だけ（緑は使わない）。グラデーション・光彩なし
-   ・1色1役割：タンの塗りは主ボタンだけ。薄いタンの面＋濃いブラウンの文字・縁は「選んだもの」だけ。
+     アクセントはキャラメル1色、意味の色は赤だけ（緑は使わない）。グラデーションなし
+   ・1色1役割：キャラメルの塗り（白い文字）は主ボタンだけ。淡いキャラメルの面＋濃いキャラメルの文字・縁は「選んだもの」だけ。
      副ボタンは無彩色の1段（アクセントにしない）。
      赤は返却超過・失敗だけ。それ以外の状態は色を持たせず、印の形と文字で区別する
    ・文字は IBM Plex Sans JP、太さは 400 と 600 の2段だけ
@@ -25,18 +25,18 @@
   --n-2: #fcf9f3;   /* 付箋 */
   --n-3: #faf6ef;   /* 地 */
   --n-4: #f2ede4;   /* 沈んだ面（写真の下地・無効・日付の帯） */
-  --n-5: #ebe4d8;   /* 副ボタンの面 */
-  --n-6: #e3dbce;   /* 副ボタンの hover・区切りの線 */
+  --n-5: #ede3d4;   /* 副ボタンの面（アクセントに合わせてわずかに温かく） */
+  --n-6: #e5d9c8;   /* 副ボタンの hover・区切りの線 */
   --n-8: #877e72;   /* 枠・罫 */
   --n-11: #5c554e;  /* 補足の文字 */
   --n-12: #2c2825;  /* 本文の文字 */
 
-  /* アクセントの段階：タン〜ライトブラウン1色。hover は塗りの明るさを少し下げるだけ */
-  --a-3: #f4e6d6;   /* 薄い面（選んだもの） */
-  --a-9: #d4b596;   /* 塗り（主ボタン） */
-  --a-10: #c9a988;  /* 塗りの hover */
-  --a-11: #6b4d38;  /* 文字用・選んだものの縁・フォーカス */
-  --a-12: #2b2019;  /* 塗りの上の文字 */
+  /* アクセントの段階：キャラメル1色。塗りは彩度と深さを持たせて画面の中で目に留まるようにする。
+     hover は塗りを一段深くするだけ */
+  --a-3: #f8e4cc;   /* 淡い面（選んだもの） */
+  --a-9: #a85f28;   /* 塗り（主ボタン） */
+  --a-10: #96521f;  /* 塗りの hover */
+  --a-11: #7a4320;  /* 文字用・選んだものの縁・フォーカス */
 
   /* 面と文字 */
   --bg: var(--n-3);           /* 明るいクリームの地 */
@@ -53,7 +53,7 @@
   /* アクセント：塗りは主ボタンだけ／薄い面＋濃い文字・縁は選んだものだけ */
   --accent: var(--a-9);
   --accent-hover: var(--a-10);
-  --on-accent: var(--a-12);
+  --on-accent: var(--n-1);    /* 濃い塗りの上は生成りの白 */
   --accent-soft: var(--a-3);
   --accent-ink: var(--a-11);
   --focus: var(--accent-ink);
@@ -400,7 +400,7 @@ main::-webkit-scrollbar {
   border-color: var(--text-2);
 }
 
-/* 主ボタン：タンの面に濃い文字。画面ごとの主操作（ログイン・追加・シートの確定・固定バー）だけ */
+/* 主ボタン：キャラメルの面に白い文字。画面ごとの主操作（ログイン・追加・シートの確定・固定バー）だけ */
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -527,7 +527,7 @@ main::-webkit-scrollbar {
   transform: scale(0.96);
 }
 
-/* 選んだチップ：形は同じで、薄いタンの面と濃いブラウンの文字（色と太さ） */
+/* 選んだチップ：形は同じで、淡いキャラメルの面と濃いキャラメルの文字（色と太さ） */
 .chip[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent-ink);
@@ -815,7 +815,7 @@ main::-webkit-scrollbar {
   cursor: pointer;
 }
 
-/* 選んだカード：付箋の地を薄いタンにし、枠を光らせる（光は控えめに 16px） */
+/* 選んだカード：付箋の地を淡いキャラメルにし、枠を光らせる（光は控えめに 16px） */
 .card.is-selected {
   background: var(--accent-soft);
   box-shadow: var(--shadow-sticky), 0 0 0 2px var(--accent-ink),
@@ -1121,7 +1121,7 @@ body.has-selection main {
   background: var(--muted);
 }
 
-/* 選んでいる選択肢：薄いタンの面に濃いブラウンの文字と星（色だけに頼らない） */
+/* 選んでいる選択肢：淡いキャラメルの面に濃いキャラメルの文字と星（色だけに頼らない） */
 .select-option[aria-selected="true"] {
   background: var(--accent-soft);
   color: var(--accent-ink);
@@ -1264,7 +1264,7 @@ body.has-selection main {
   background: var(--muted);
 }
 
-/* 今日：濃いブラウンの太字に下線 */
+/* 今日：濃いキャラメルの太字に下線 */
 .cal-day[aria-current="date"] {
   color: var(--accent-ink);
   font-weight: var(--fw-bold);
@@ -1273,7 +1273,7 @@ body.has-selection main {
   text-underline-offset: 4px;
 }
 
-/* 選んだ日：薄いタンの面に濃いブラウンの文字と細い輪（色だけに頼らない） */
+/* 選んだ日：淡いキャラメルの面に濃いキャラメルの文字と細い輪（色だけに頼らない） */
 .cal-day[aria-pressed="true"],
 .cal-day[aria-pressed="true"]:hover {
   background: var(--accent-soft);
@@ -1532,7 +1532,7 @@ body.has-selection main {
   text-align: left;
 }
 
-/* 帯の印：四芒星（成功は濃いブラウン、失敗は赤） */
+/* 帯の印：四芒星（成功は濃いキャラメル、失敗は赤） */
 .toast::before {
   content: "";
   flex: none;
