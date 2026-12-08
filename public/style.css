@@ -1,6 +1,8 @@
 /* 機材貸出 — スマホ優先。メモ用紙と付箋の見た目（期日帳と同じ書式）
-   ・配色はクリームの地＋タンベージュ〜ライトブラウン＋温かい墨色の文字（緑は使わない）
-   ・1色1役割：タンベージュの面は主ボタンだけ。薄いタンの面＋濃いブラウンの文字は「選んだもの」だけ。
+   ・配色は「無彩色＋アクセント1色＋意味の色」。面積の大半はベージュ寄りの温かい灰色の段階、
+     アクセントはタン〜ライトブラウン1色、意味の色は赤だけ（緑は使わない）。グラデーション・光彩なし
+   ・1色1役割：タンの塗りは主ボタンだけ。薄いタンの面＋濃いブラウンの文字・縁は「選んだもの」だけ。
+     副ボタンは無彩色の1段（アクセントにしない）。
      赤は返却超過・失敗だけ。それ以外の状態は色を持たせず、印の形と文字で区別する
    ・文字は IBM Plex Sans JP、太さは 400 と 600 の2段だけ
    ・角は 4px（付箋・紙）・6px（ボタン・チップ・判子）・10px（欄の帯・パネル）・14px（シート）
@@ -14,44 +16,66 @@
 :root {
   color-scheme: light;
 
-  /* 面と文字 */
-  --bg: #faf5ec;              /* 明るいクリームの地 */
-  --surface: #fffffd;
-  --paper: #fffffb;           /* 紙（一覧のパネル・シート・フォーム） */
-  --sticky: #fdf9f2;          /* 付箋（機材カード） */
-  --muted: #f2ece2;           /* 写真の下地・無効のボタン */
-  --text: #2d2a29;
-  --text-2: #5f5852;          /* 補足 */
-  --line: #ece5d8;            /* 区切りの線（装飾） */
-  --line-strong: #8a8277;     /* 枠のボタン・判子の枠（3:1 以上） */
-  --rule-dotted: #8b8170;     /* 点線の罫・入力欄の下線（3:1 以上） */
+  /* 型：無彩色＋アクセント1色＋意味の色（REF-color-patterns 4-1）。
+     色は下の段階（--n-*・--a-*）にだけ書き、役割の名前はそれを指す */
 
-  /* タンベージュ：主ボタンの面だけ／選んだものの面と文字（濃いブラウン） */
-  --accent: #d2b394;
-  --accent-hover: #c6a586;
-  --on-accent: #2b211b;
-  --accent-soft: #f3e3d1;
-  --accent-ink: #6e4f3a;
+  /* 無彩色の段階：ベージュの色相をわずかに含む温かい灰色。番号は Radix の段階の用途に合わせる
+     1〜3 地と面／4〜6 部品の面・控えめな線／8 部品の枠（3:1 以上）／11 補足の文字／12 本文 */
+  --n-1: #fffdf9;   /* 紙・面 */
+  --n-2: #fcf9f3;   /* 付箋 */
+  --n-3: #faf6ef;   /* 地 */
+  --n-4: #f2ede4;   /* 沈んだ面（写真の下地・無効・日付の帯） */
+  --n-5: #ebe4d8;   /* 副ボタンの面 */
+  --n-6: #e3dbce;   /* 副ボタンの hover・区切りの線 */
+  --n-8: #877e72;   /* 枠・罫 */
+  --n-11: #5c554e;  /* 補足の文字 */
+  --n-12: #2c2825;  /* 本文の文字 */
+
+  /* アクセントの段階：タン〜ライトブラウン1色。hover は塗りの明るさを少し下げるだけ */
+  --a-3: #f4e6d6;   /* 薄い面（選んだもの） */
+  --a-9: #d4b596;   /* 塗り（主ボタン） */
+  --a-10: #c9a988;  /* 塗りの hover */
+  --a-11: #6b4d38;  /* 文字用・選んだものの縁・フォーカス */
+  --a-12: #2b2019;  /* 塗りの上の文字 */
+
+  /* 面と文字 */
+  --bg: var(--n-3);           /* 明るいクリームの地 */
+  --surface: var(--n-1);
+  --paper: var(--n-1);        /* 紙（一覧のパネル・シート・フォーム） */
+  --sticky: var(--n-2);       /* 付箋（機材カード） */
+  --muted: var(--n-4);        /* 写真の下地・無効のボタン */
+  --text: var(--n-12);
+  --text-2: var(--n-11);      /* 補足 */
+  --line: var(--n-6);         /* 区切りの線（装飾） */
+  --line-strong: var(--n-8);  /* 枠のボタン・判子の枠（3:1 以上） */
+  --rule-dotted: var(--n-8);  /* 点線の罫・入力欄の下線（3:1 以上） */
+
+  /* アクセント：塗りは主ボタンだけ／薄い面＋濃い文字・縁は選んだものだけ */
+  --accent: var(--a-9);
+  --accent-hover: var(--a-10);
+  --on-accent: var(--a-12);
+  --accent-soft: var(--a-3);
+  --accent-ink: var(--a-11);
   --focus: var(--accent-ink);
 
-  /* 副ボタン（.btn-ghost）の面：地を一段沈めた灰みのベージュ。主ボタン・選んだもののタンより弱く */
-  --ghost: #ede4d4;
-  --ghost-hover: #e5d9c6;
+  /* 副ボタン（.btn-ghost）：第2のアクセントにせず、無彩色の段階の1段（地より2段沈めた面） */
+  --ghost: var(--n-5);
+  --ghost-hover: var(--n-6);
 
-  /* 赤：返却超過・失敗だけ */
+  /* 意味の色　赤：返却超過・失敗だけ */
   --danger: #a21a1b;
   --danger-bg: #ffedeb;
 
-  /* 日付の帯（シートの中） */
-  --strip-date: #f7eee2;
+  /* 日付の帯（シートの中）：紙より一段沈めた無彩色 */
+  --strip-date: var(--n-4);
 
   /* トースト：画面の上に出る生成りの帯 */
-  --band-bg: #fffffb;
-  --band-text: #2d2a29;
-  --band-border: #e8e0d3;
-  --band-mark: #6e4f3a;
-  --band-danger: #a21a1b;
-  --backdrop: rgb(45 42 41 / 0.45);
+  --band-bg: var(--n-1);
+  --band-text: var(--n-12);
+  --band-border: var(--n-6);
+  --band-mark: var(--a-11);
+  --band-danger: var(--danger);
+  --backdrop: rgb(44 40 37 / 0.45);
 
   --img-grain: url("/assets/texture/paper-grain.webp");
 
@@ -376,7 +400,7 @@ main::-webkit-scrollbar {
   border-color: var(--text-2);
 }
 
-/* 主ボタン：柿の面に濃い文字。画面ごとの主操作（ログイン・追加・シートの確定・固定バー）だけ */
+/* 主ボタン：タンの面に濃い文字。画面ごとの主操作（ログイン・追加・シートの確定・固定バー）だけ */
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -503,7 +527,7 @@ main::-webkit-scrollbar {
   transform: scale(0.96);
 }
 
-/* 選んだチップ：形は同じで、薄い柿の面と濃い柿の文字（色と太さ） */
+/* 選んだチップ：形は同じで、薄いタンの面と濃いブラウンの文字（色と太さ） */
 .chip[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent-ink);
@@ -791,7 +815,7 @@ main::-webkit-scrollbar {
   cursor: pointer;
 }
 
-/* 選んだカード：付箋の地を薄い柿にし、枠を光らせる（光は控えめに 16px） */
+/* 選んだカード：付箋の地を薄いタンにし、枠を光らせる（光は控えめに 16px） */
 .card.is-selected {
   background: var(--accent-soft);
   box-shadow: var(--shadow-sticky), 0 0 0 2px var(--accent-ink),
@@ -1097,7 +1121,7 @@ body.has-selection main {
   background: var(--muted);
 }
 
-/* 選んでいる選択肢：薄い柿の面に濃い柿の文字と星（色だけに頼らない） */
+/* 選んでいる選択肢：薄いタンの面に濃いブラウンの文字と星（色だけに頼らない） */
 .select-option[aria-selected="true"] {
   background: var(--accent-soft);
   color: var(--accent-ink);
@@ -1240,7 +1264,7 @@ body.has-selection main {
   background: var(--muted);
 }
 
-/* 今日：濃い柿の太字に下線 */
+/* 今日：濃いブラウンの太字に下線 */
 .cal-day[aria-current="date"] {
   color: var(--accent-ink);
   font-weight: var(--fw-bold);
@@ -1249,7 +1273,7 @@ body.has-selection main {
   text-underline-offset: 4px;
 }
 
-/* 選んだ日：薄い柿の面に濃い柿の文字と細い輪（色だけに頼らない） */
+/* 選んだ日：薄いタンの面に濃いブラウンの文字と細い輪（色だけに頼らない） */
 .cal-day[aria-pressed="true"],
 .cal-day[aria-pressed="true"]:hover {
   background: var(--accent-soft);
@@ -1508,7 +1532,7 @@ body.has-selection main {
   text-align: left;
 }
 
-/* 帯の印：四芒星（成功は柿、失敗は赤） */
+/* 帯の印：四芒星（成功は濃いブラウン、失敗は赤） */
 .toast::before {
   content: "";
   flex: none;
