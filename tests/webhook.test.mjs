@@ -1,19 +1,8 @@
 // Discord 通知（src/lib/webhook.ts）の組み立てと送信のテスト。
-// 実行: npm test（Node 24 の型除去で .ts を直接読む。拡張子なしの import は下のフックで .ts に解決する）。
+// 実行: npm test（Node 24 の型除去で .ts を直接読む。拡張子なしの import は tests/helpers.mjs のフックで .ts に解決する）。
 
-import { registerHooks } from 'node:module';
+import { createRunner } from './helpers.mjs';
 import assert from 'node:assert/strict';
-
-registerHooks({
-  resolve(specifier, context, next) {
-    try {
-      return next(specifier, context);
-    } catch (err) {
-      if (specifier.startsWith('.') && !/\.[a-z]+$/.test(specifier)) return next(`${specifier}.ts`, context);
-      throw err;
-    }
-  },
-});
 
 const {
   buildBorrowMessage,
@@ -30,8 +19,7 @@ const alice = { name: 'アリス', discord_id: '123456789' };
 const bob = { name: 'ボブ', discord_id: null };
 const admin = { name: '部長', discord_id: '999' };
 
-const tests = [];
-const test = (name, fn) => tests.push({ name, fn });
+const { test, run } = createRunner();
 const field = (msg, name) => msg.embeds[0].fields.find((f) => f.name.includes(name));
 
 test('貸出 1 点: content にメンション、Embed に部員・返却予定・機材・備考', () => {
@@ -181,16 +169,4 @@ test('notifyDiscord: 失敗しても例外を投げず、URL をログに出さ�
   assert.ok(logs.every((line) => !line.includes('secret')));
 });
 
-let failed = 0;
-for (const { name, fn } of tests) {
-  try {
-    await fn();
-    console.log(`ok - ${name}`);
-  } catch (err) {
-    failed++;
-    console.log(`not ok - ${name}`);
-    console.log(err);
-  }
-}
-console.log(`webhook: ${tests.length - failed}/${tests.length} passed`);
-if (failed > 0) process.exit(1);
+await run('webhook');

@@ -115,7 +115,14 @@ npx wrangler secret put DISCORD_CLIENT_SECRET
 
 ## 環境変数
 
-Discord 関連の ID も含め、設定値はすべて上記の Secret（Worker の Variables and Secrets）で設定します。`wrangler.toml` には書きません。
+本番の設定値は、Discord 関連の ID も含めて、すべて上記の Secret（Worker の Variables and Secrets）で設定します。`wrangler.toml` の本番の設定には書きません。
+
+例外は次の 2 つです。
+
+| 書く場所 | 名前 | 内容 |
+| --- | --- | --- |
+| `wrangler.toml` の `[previews.vars]`（プレビューだけ） | `ENABLE_DEV_LOGIN = "1"` | 仮ログインを有効にする。**本番には設定しない**（下記「仮ログイン（dev-login）」） |
+| `.dev.vars`（ローカルだけ） | `ENABLE_DEV_LOGIN=1` と、上記の Secret の値 | ローカルで試すときに使う |
 
 ## Cloudflare へのデプロイ
 
@@ -126,7 +133,9 @@ GitHub リポジトリを Cloudflare ダッシュボードからインポート�
 3. Worker 名は `camera-rental` とする（`wrangler.toml` の `name` と一致させる）
 4. ビルド設定はデフォルトのまま（ビルドコマンドは不要、デプロイコマンドは `npx wrangler deploy`）
 5. Worker の **Settings** → **Variables and Secrets** で、上記の Secret を登録する
-6. デプロイ完了後、表示された URL にアクセスして `機材貸出（準備中）` のページが表示されることを確認する
+6. Worker の **Settings** → **Domains & Routes** で **Version URLs** を無効にする（理由は下記「仮ログイン（dev-login）」）
+7. プレビューを使う場合は、Worker の **Previews** の設定で、プレビュー用の Secret `COOKIE_SECRET` を**本番と別の値で**登録する（未設定だとプレビューの仮ログインが 500 になる）
+8. デプロイ完了後、表示された URL にアクセスして `機材貸出（準備中）` のページが表示されることを確認する
 
 ## 認証
 
@@ -145,10 +154,23 @@ Discord OAuth でログインします。流れは次のとおりです。
 
 **Discord 側の設定（Developer Portal の OAuth2 → Redirects）**: 次の 2 つを登録します。
 
-- 本番: `https://camera-rental.photoclub.workers.dev/auth/callback`
+- 本番: `https://camera-rental.tdu-photoclub.workers.dev/auth/callback`（`redirect_uri` はアクセスしたホストから作るので、本番の URL と一致させる）
 - ローカル: `http://localhost:8787/auth/callback`
 
 ローカルで試すときは、`.dev.vars` に `DISCORD_CLIENT_SECRET` と `COOKIE_SECRET` を書き、`http://localhost:8787/auth/login` を開きます。
+
+## 仮ログイン（dev-login）
+
+`POST /auth/dev-login` で、Discord を使わずにログインできます。`{ "role": "admin" }` か `{ "role": "member" }` で、その環境の DB の仮ユーザー（`discord_id` が `dev-admin` / `dev-member`）としてログインします。`{ "member_id": 1 }` で既存の部員としてもログインできます。
+
+- **有効になるのは `ENABLE_DEV_LOGIN=1` のときだけです。** それ以外は 404 を返します。
+- ローカルは `.dev.vars` に、プレビューは `wrangler.toml` の `[previews.vars]` に書いています。
+- **本番には、`[vars]`・Secret・ダッシュボードのどれでも設定しないでください。** 本番で誰でも管理者としてログインできてしまいます。
+- ホスト名では判定しません。本番の版にも `<版 ID の先頭 8 桁>-camera-rental.tdu-photoclub.workers.dev` の形の Version URL があり、プレビューの URL と見分けがつかないうえ、本番の DB につながるためです。古い版の Version URL は古いコードのまま動くので、Cloudflare の Worker の **Settings** → **Domains & Routes** で **Version URLs** を無効にしておきます。
+- 仮ログインが有効な環境では、セッション Cookie の署名に `COOKIE_SECRET` とは別の鍵を使います（`src/lib/auth-cookie.ts` の `sessionSecret`）。このしくみが入った後のコードで動くプレビューなら、発行した Cookie は本番では通りません。
+- ただし、このしくみより前のコードで動く古いプレビューや、古い本番の版の Version URL は、`COOKIE_SECRET` そのもので署名します。プレビューの `COOKIE_SECRET` が本番と同じ値だと、そこで仮ログインして得た Cookie は本番でも 30 日間通ります。そのため、**プレビューの `COOKIE_SECRET` は本番と別の値にしてください**（コードで鍵を分けているのは、その保険です）。古いプレビューや Version URL が使われた可能性があるときは、本番の `COOKIE_SECRET` を作り直して、既存のログインをすべて無効にします（部員は全員ログインし直しになります）。
+
+**プレビュー**は、`main` 以外のブランチを push したときに Workers Builds が作る環境です（Worker Previews。プレビュー用のデプロイコマンドは `npx wrangler preview`）。URL は PR の Cloudflare のコメントか、ダッシュボードの Worker の **Previews** で確認します。本番とは別の DB（`[[previews.d1_databases]]`）を使い、本番の Secret は引き継ぎません。仮ログインのため、プレビューにも `COOKIE_SECRET` を本番と別の値で設定します（Worker の **Previews** の設定。未設定だと仮ログインは 500 で「COOKIE_SECRET が未設定です」と返します）。プレビューでは管理者としてもログインできるので、プレビューの URL は部外に出さないでください。
 
 ## API
 
@@ -159,7 +181,7 @@ Discord OAuth でログインします。流れは次のとおりです。
 | GET | `/api/health` | 不要 | 動作確認（`{"ok":true}`） |
 | GET | `/api/me` | 要 | 自分の `id` / `name` / `is_admin` |
 | POST | `/auth/logout` | 不要 | セッション Cookie を消す |
-| POST | `/auth/dev-login` | 不要 | `{ "member_id": 1 }` で指定部員としてログイン（**ローカルとプレビュー環境だけ**。下記） |
+| POST | `/auth/dev-login` | 不要 | `{ "role": "admin" }` / `{ "role": "member" }` で仮ユーザーとして、`{ "member_id": 1 }` で指定部員としてログイン（**ローカルとプレビューだけ**。上記「仮ログイン（dev-login）」） |
 | GET | `/api/equipment` | 要 | 機材一覧（id 順）。`?category=` で絞り込み。`status` は `lent` / `available` / `repair` / `retired`。`has_image`（真偽値）で画像の有無を返す（画像本体は含まない） |
 | GET | `/api/equipment/:id/image` | 要 | 機材の画像をバイナリで返す（`Content-Type` は保存時の形式）。`Cache-Control: private, no-cache`。画像がなければ 404 |
 | GET | `/api/categories` | 要 | 種類の一覧（重複なし、名前順） |
@@ -225,10 +247,6 @@ Discord OAuth でログインします。流れは次のとおりです。
 - 通知は応答の後で送り（`waitUntil`）、応答を待たせません。
 - `DISCORD_WEBHOOK_URL`（Secret）が未設定なら、何もせず通知しません。ローカルでは `.dev.vars` に書けば送られます。
 - 通知の送信は 5 秒でタイムアウトします。Discord 側のエラーや通信失敗があっても、貸出・返却は成功扱い（201 / 200）のままです。失敗の状態（HTTP ステータスや例外の種類）だけを Worker のログに残し、Webhook URL はログに出しません。
-
-**dev-login はローカルとプレビュー環境だけです。** `ENABLE_DEV_LOGIN=1` のときだけ有効で、それ以外は 404 を返します。ローカルは `.dev.vars` に、プレビュー（本番とは別の DB）は `wrangler.toml` の `[previews.vars]` に書いています。プレビューでは管理者としてもログインできるので、プレビューの URL は部外に出さないでください。`ENABLE_DEV_LOGIN` は本番の `[vars]` にも Secret にも設定しないでください。
-
-ホスト名では判定しません。本番の版にも `<8桁の16進>-camera-rental.<サブドメイン>.workers.dev` の形の Version URL があり、プレビューと見分けがつかないうえ、本番の DB につながるためです。
 
 Cookie の属性は HttpOnly / Secure / SameSite=Lax / Path=/ / Max-Age 30 日です。ローカル（`http://localhost`）でも Secure 付きで発行するため、Secure Cookie を扱えないブラウザでは動作しない場合があります。
 

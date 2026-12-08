@@ -5,6 +5,7 @@ import type { AppEnv } from "../types";
 // OAuth の state（CSRF 対策）を入れる短命の Cookie。
 // 形式: <state>.<HMAC-SHA256(state) を 16 進数で表したもの>
 // 署名鍵は COOKIE_SECRET。用途が違うので、署名対象には接頭辞を付ける。
+// セッションと違い sessionSecret は通さない（10 分で切れ、ログインの途中でしか使わないため、環境で鍵を分ける必要がない）。
 
 export const OAUTH_STATE_COOKIE = "oauth_state";
 const STATE_TTL_SECONDS = 10 * 60;
