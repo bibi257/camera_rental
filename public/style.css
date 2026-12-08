@@ -71,8 +71,8 @@
   --focus: var(--accent-ink);
 
   /* 副ボタン（.btn-ghost）：第2のアクセントにせず、無彩色の段階の1段（地より2段沈めた面） */
-  --ghost: var(--n-5);
-  --ghost-hover: var(--n-6);
+  --ghost: #f9c49a;
+  --ghost-hover: #f2af74;
 
   /* 意味の色　赤：失敗・削除などの危険だけ（返却超過は段階色の橙） */
   --danger: #a21a1b;
