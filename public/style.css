@@ -1,9 +1,12 @@
 /* 機材貸出 — スマホ優先。メモ用紙と付箋の見た目（期日帳と同じ書式）
-   ・配色は「無彩色＋アクセント1色＋意味の色」。面積の大半は緑みをわずかに含むクリーンな明るい灰色の段階、
-     アクセントは淡いセージグリーン1色、意味の色は赤だけ。グラデーションなし
-   ・1色1役割：セージの塗り（濃い文字）は主ボタンだけ。淡いセージの面＋濃いセージの文字・縁は「選んだもの」だけ。
+   ・配色は「色相のグラデーション配色」（REF-color-patterns 10）。面積の大半はごく弱い暖かみの明るい無彩色の段階
+     （地・白い面・灰の線・濃い文字）、アクセントは橙1色、段階のある項目は緑→黄→橙の段階色、危険は赤。
+     グラデーション（塗りの色の移り変わり）は使わない
+   ・1色1役割：橙の塗り（濃い文字）は主ボタンだけ。淡い橙の面＋濃い橙の文字・縁は「選んだもの」だけ。
      副ボタンは無彩色の1段（アクセントにしない）。
-     赤は返却超過・失敗だけ。それ以外の状態は色を持たせず、印の形と文字で区別する
+     段階色は機材の状態の判子（貸出可能＝緑・貸出中＝黄・返却超過＝橙）と返却超過の文字だけ。色は補助で、
+     判子の形・枠・印・文言で区別できる状態を保つ。黄は明るいので文字に使わず、面に敷いて上の文字を濃くする。
+     赤は失敗・削除などの危険だけ
    ・文字は IBM Plex Sans JP、太さは 400 と 600 の2段だけ
    ・角は 4px（付箋・紙）・6px（ボタン・チップ・判子）・10px（欄の帯・パネル）・14px（シート）
    ・影は付箋（機材カード）・紙（一覧のパネル）・シート・固定バーだけ。ぼかしは使わない
@@ -16,31 +19,39 @@
 :root {
   color-scheme: light;
 
-  /* 型：無彩色＋アクセント1色＋意味の色（REF-color-patterns 4-1）。
-     色は下の段階（--n-*・--a-*）にだけ書き、役割の名前はそれを指す */
+  /* 型：色相のグラデーション配色（REF-color-patterns 10）。
+     色は下の段階（--n-*・--a-*・--s-*）にだけ書き、役割の名前はそれを指す */
 
-  /* 無彩色の段階：地 #F6FAF5 を軸に、緑みをわずかに含むクリーンな灰色。文字は温かい暗色 #2C2319。
+  /* 無彩色の段階：地 #F7F7F4 を軸に、ごく弱い暖かみのクリーンな灰色。面は白、文字は濃い暗色 #262420。
      番号は Radix の段階の用途に合わせる
      1〜3 地と面／4〜6 部品の面・控えめな線／8 部品の枠（3:1 以上）／11 補足の文字／12 本文 */
-  --n-1: #fdfefc;   /* 紙・面 */
-  --n-2: #fafcf9;   /* 付箋 */
-  --n-3: #f6faf5;   /* 地 */
-  --n-4: #ebf1ea;   /* 沈んだ面（写真の下地・無効・日付の帯） */
-  --n-5: #e3e9e2;   /* 副ボタンの面（緑みの灰色） */
-  --n-6: #d4ddd3;   /* 副ボタンの hover・区切りの線 */
-  --n-8: #727d70;   /* 枠・罫 */
-  --n-11: #4d5649;  /* 補足の文字 */
-  --n-12: #2c2319;  /* 本文の文字 */
+  --n-1: #ffffff;   /* 紙・面（白） */
+  --n-2: #fdfdfb;   /* 付箋 */
+  --n-3: #f7f7f4;   /* 地 */
+  --n-4: #efeeea;   /* 沈んだ面（写真の下地・無効・日付の帯） */
+  --n-5: #e6e5e0;   /* 副ボタンの面 */
+  --n-6: #d8d6d0;   /* 副ボタンの hover・区切りの線 */
+  --n-8: #7a7871;   /* 枠・罫（地の上で 4.1:1） */
+  --n-11: #55534d;  /* 補足の文字（白の上で 7.7:1） */
+  --n-12: #262420;  /* 本文の文字（白の上で 15.5:1） */
 
-  /* アクセントの段階：淡いセージグリーン1色（#ABBAA9 が軸）。塗りが淡いので、上の文字は濃い本文色にする。
+  /* アクセントの段階：橙1色（#F08A3C が軸）。白い文字は 2.5:1 で足りないので、塗りの上は濃い本文色にする。
      hover は塗りを一段深くするだけ */
-  --a-3: #dae6d7;   /* 淡い面（選んだもの） */
-  --a-9: #abbaa9;   /* 塗り（主ボタン） */
-  --a-10: #9aab97;  /* 塗りの hover */
-  --a-11: #465c44;  /* 文字用・選んだものの縁・フォーカス */
+  --a-3: #fde8d7;   /* 淡い面（選んだもの） */
+  --a-9: #f08a3c;   /* 塗り（主ボタン）。濃い文字で 6.2:1 */
+  --a-10: #e67b2a;  /* 塗りの hover。濃い文字で 5.3:1 */
+  --a-11: #a3470e;  /* 文字用・選んだものの縁・フォーカス（白の上で 6.1:1、淡い面の上で 5.1:1） */
+
+  /* 段階色：緑→黄→橙（順番・段階のある項目だけ）。
+     黄は文字に使わない（面だけ）。緑・橙の文字や印は濃い段を使う */
+  --s-green-bg: #cde8bd;   /* 緑の面（濃い文字で 11:1） */
+  --s-green-ink: #2f6a27;  /* 緑の印（緑の面の上で 4.9:1） */
+  --s-yellow-bg: #f6d75e;  /* 黄の面（濃い文字で 10.9:1） */
+  --s-orange-bg: #f9c49a;  /* 橙の面（濃い文字で 9.9:1） */
+  --s-orange-ink: var(--a-11); /* 橙の文字・印・枠（橙の面の上で 3.9:1、白の上で 6.1:1） */
 
   /* 面と文字 */
-  --bg: var(--n-3);           /* 緑みのある、ほぼ白のクリーンな地 */
+  --bg: var(--n-3);           /* ほぼ白のクリーンな地 */
   --surface: var(--n-1);
   --paper: var(--n-1);        /* 紙（一覧のパネル・シート・フォーム） */
   --sticky: var(--n-2);       /* 付箋（機材カード） */
@@ -54,7 +65,7 @@
   /* アクセント：塗りは主ボタンだけ／薄い面＋濃い文字・縁は選んだものだけ */
   --accent: var(--a-9);
   --accent-hover: var(--a-10);
-  --on-accent: var(--n-12);   /* 淡い塗りの上は濃い本文色（白は読めないので使わない） */
+  --on-accent: var(--n-12);   /* 橙の塗りの上は濃い本文色（白は 2.5:1 で読めないので使わない） */
   --accent-soft: var(--a-3);
   --accent-ink: var(--a-11);
   --focus: var(--accent-ink);
@@ -63,7 +74,7 @@
   --ghost: var(--n-5);
   --ghost-hover: var(--n-6);
 
-  /* 意味の色　赤：返却超過・失敗だけ */
+  /* 意味の色　赤：失敗・削除などの危険だけ（返却超過は段階色の橙） */
   --danger: #a21a1b;
   --danger-bg: #ffedeb;
 
@@ -76,7 +87,7 @@
   --band-border: var(--n-6);
   --band-mark: var(--a-11);
   --band-danger: var(--danger);
-  --backdrop: rgb(44 35 25 / 0.45);
+  --backdrop: rgb(38 36 32 / 0.45);
 
   --img-grain: url("/assets/texture/paper-grain.webp");
 
@@ -114,12 +125,12 @@
   --photo-h: 160px;     /* 640px 以上の利用者画面と管理画面：上に横幅いっぱい */
 
   /* 影 */
-  --shadow-sticky: 0 1px 1px rgb(75 90 72 / 0.07),
-    0 9px 12px -8px rgb(75 90 72 / 0.32);
-  --shadow-sheet: 0 1px 2px rgb(75 90 72 / 0.06),
-    0 7px 14px -9px rgb(75 90 72 / 0.24);
-  --shadow-paper: 0 -1px 3px rgb(75 90 72 / 0.05),
-    0 -12px 32px -8px rgb(75 90 72 / 0.14);
+  --shadow-sticky: 0 1px 1px rgb(70 66 58 / 0.07),
+    0 9px 12px -8px rgb(70 66 58 / 0.32);
+  --shadow-sheet: 0 1px 2px rgb(70 66 58 / 0.06),
+    0 7px 14px -9px rgb(70 66 58 / 0.24);
+  --shadow-paper: 0 -1px 3px rgb(70 66 58 / 0.05),
+    0 -12px 32px -8px rgb(70 66 58 / 0.14);
 
   /* 動き */
   --dur-fast: 120ms;
@@ -401,7 +412,7 @@ main::-webkit-scrollbar {
   border-color: var(--text-2);
 }
 
-/* 主ボタン：セージの面に濃い文字。画面ごとの主操作（ログイン・追加・シートの確定・固定バー）だけ */
+/* 主ボタン：橙の面に濃い文字。画面ごとの主操作（ログイン・追加・シートの確定・固定バー）だけ */
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -528,7 +539,7 @@ main::-webkit-scrollbar {
   transform: scale(0.96);
 }
 
-/* 選んだチップ：形は同じで、淡いセージの面と濃いセージの文字（色と太さ） */
+/* 選んだチップ：形は同じで、淡い橙の面と濃い橙の文字（色と太さ） */
 .chip[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent-ink);
@@ -544,7 +555,8 @@ main::-webkit-scrollbar {
   gap: var(--sp-3);
 }
 
-/* ---------- 判子（状態）：記号＋文字。色を持つのは返却超過の赤だけ ---------- */
+/* ---------- 判子（状態）：記号＋文字。貸出可能・貸出中・返却超過は段階色（緑→黄→橙）の面を敷く ----------
+   色は補助：形・枠・印・文言は従来のまま。文字は3つとも濃い本文色（黄の上でも読めるように） */
 
 .badge {
   flex: none;
@@ -564,15 +576,27 @@ main::-webkit-scrollbar {
   --m-c: var(--text);
 }
 
-.badge-lent,
+/* 段階 1：貸出可能＝緑の面、印は濃い緑 */
+.badge-available {
+  background: var(--s-green-bg);
+  --m-c: var(--s-green-ink);
+}
+
+/* 段階 2：貸出中＝黄の面。黄は文字に使わず、文字と印は濃い本文色 */
+.badge-lent {
+  background: var(--s-yellow-bg);
+  --m-c: var(--text);
+}
+
 .badge-reserved {
   --m-c: var(--text-2);
 }
 
+/* 段階 3：返却超過＝橙の面に濃い橙の枠と印 */
 .badge-overdue {
-  border-color: var(--danger);
-  color: var(--danger);
-  --m-c: var(--danger);
+  background: var(--s-orange-bg);
+  border-color: var(--s-orange-ink);
+  --m-c: var(--s-orange-ink);
 }
 
 .badge-repair,
@@ -678,8 +702,9 @@ main::-webkit-scrollbar {
   font-size: var(--fs-sm);
 }
 
+/* 返却超過の一行：段階色の橙（文字用の濃い段） */
 .card-overdue .lent-info {
-  color: var(--danger);
+  color: var(--s-orange-ink);
   font-weight: var(--fw-bold);
 }
 
@@ -816,7 +841,7 @@ main::-webkit-scrollbar {
   cursor: pointer;
 }
 
-/* 選んだカード：付箋の地を淡いセージにし、枠を光らせる（光は控えめに 16px） */
+/* 選んだカード：付箋の地を淡い橙にし、枠を光らせる（光は控えめに 16px。色はアクセントの橙から作る） */
 .card.is-selected {
   background: var(--accent-soft);
   box-shadow: var(--shadow-sticky), 0 0 0 2px var(--accent-ink),
@@ -907,8 +932,31 @@ body.has-selection main {
   font-weight: var(--fw-bold);
 }
 
+/* 返却超過の返却日：段階色の橙（文字用の濃い段） */
 .row-due:has(.mark-overdue) {
-  color: var(--danger);
+  color: var(--s-orange-ink);
+}
+
+/* 返却までの日数の段階色の丸（余裕=緑／近づく=黄／差し迫る=橙） */
+.due-dot {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: var(--sp-2);
+  border-radius: 50%;
+}
+
+.due-dot-far {
+  background: var(--s-green-ink);
+}
+
+.due-dot-near {
+  background: var(--s-yellow-bg);
+  border: 1.5px solid var(--text-2);
+}
+
+.due-dot-soon {
+  background: var(--s-orange-ink);
 }
 
 .row-due .badge-mark {
@@ -1122,7 +1170,7 @@ body.has-selection main {
   background: var(--muted);
 }
 
-/* 選んでいる選択肢：淡いセージの面に濃いセージの文字と星（色だけに頼らない） */
+/* 選んでいる選択肢：淡い橙の面に濃い橙の文字と星（色だけに頼らない） */
 .select-option[aria-selected="true"] {
   background: var(--accent-soft);
   color: var(--accent-ink);
@@ -1265,7 +1313,7 @@ body.has-selection main {
   background: var(--muted);
 }
 
-/* 今日：濃いセージの太字に下線 */
+/* 今日：濃い橙の太字に下線 */
 .cal-day[aria-current="date"] {
   color: var(--accent-ink);
   font-weight: var(--fw-bold);
@@ -1274,7 +1322,7 @@ body.has-selection main {
   text-underline-offset: 4px;
 }
 
-/* 選んだ日：淡いセージの面に濃いセージの文字と細い輪（色だけに頼らない） */
+/* 選んだ日：淡い橙の面に濃い橙の文字と細い輪（色だけに頼らない） */
 .cal-day[aria-pressed="true"],
 .cal-day[aria-pressed="true"]:hover {
   background: var(--accent-soft);
@@ -1533,7 +1581,7 @@ body.has-selection main {
   text-align: left;
 }
 
-/* 帯の印：四芒星（成功は濃いセージ、失敗は赤） */
+/* 帯の印：四芒星（成功は濃い橙、失敗は赤） */
 .toast::before {
   content: "";
   flex: none;

@@ -698,7 +698,15 @@
     body.appendChild(facts);
 
     if (item.status === "lent" || item.status === "overdue") {
-      body.appendChild(make("p", "lent-info", lentText(item)));
+      var lentInfo = make("p", "lent-info", lentText(item));
+      // 貸出中（超過でない）は、返却までの日数を段階色の丸で示す
+      if (item.status === "lent" && item.due_date !== null && item.due_date !== undefined) {
+        var left = dayDiff(jstToday(), item.due_date);
+        var lentDot = make("span", "due-dot " + (left >= 4 ? "due-dot-far" : left >= 2 ? "due-dot-near" : "due-dot-soon"));
+        lentDot.setAttribute("aria-hidden", "true");
+        lentInfo.prepend(lentDot);
+      }
+      body.appendChild(lentInfo);
       if (item.loan_note) body.appendChild(make("p", "note", "備考: " + item.loan_note));
     }
     if (item.next_reservation) {
@@ -755,6 +763,11 @@
       var mark = make("span", "badge-mark mark-overdue");
       mark.setAttribute("aria-hidden", "true");
       p.appendChild(mark);
+    } else {
+      // 返却までの日数を段階色の丸で示す（余裕=緑／近づく=黄／差し迫る=橙）
+      var dot = make("span", "due-dot " + (days >= 4 ? "due-dot-far" : days >= 2 ? "due-dot-near" : "due-dot-soon"));
+      dot.setAttribute("aria-hidden", "true");
+      p.appendChild(dot);
     }
     p.appendChild(document.createTextNode("返却日 " + formatDueLabel(loan.due_date) + "・" + remain));
     return p;
