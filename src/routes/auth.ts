@@ -19,11 +19,11 @@ const MSG = {
 } as const;
 
 // OAuth に必要な環境変数。1 つでも欠けていれば「設定未完了」を返す。
+// MEMBER_ROLE_ID は空でもよい（空＝部員ロールのチェックをオフ）ので含めない。
 const REQUIRED_OAUTH_VARS = [
   "DISCORD_CLIENT_ID",
   "DISCORD_CLIENT_SECRET",
   "DISCORD_GUILD_ID",
-  "MEMBER_ROLE_ID",
   "ADMIN_ROLE_ID",
   "COOKIE_SECRET",
 ] as const satisfies readonly (keyof Env)[];
@@ -93,7 +93,8 @@ authRoutes.get("/auth/callback", async (c) => {
     if (!guildMember) return errorPage(c, MSG.notInGuild, 403);
 
     const roles = guildMember.roles;
-    if (!roles.includes(c.env.MEMBER_ROLE_ID) && !roles.includes(c.env.ADMIN_ROLE_ID)) {
+    // MEMBER_ROLE_ID が空（未設定）のときは部員ロールのチェックをしない。ギルドメンバーであれば通す。
+    if (c.env.MEMBER_ROLE_ID && !roles.includes(c.env.MEMBER_ROLE_ID) && !roles.includes(c.env.ADMIN_ROLE_ID)) {
       return errorPage(c, MSG.noRole, 403);
     }
 

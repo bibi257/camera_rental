@@ -16,12 +16,14 @@ database_id = "7792801b-44f0-4082-893f-def21f4850fd"
 migrations_dir = "migrations"
 
 # Discord OAuth 用の公開 ID（秘密情報ではない）。
-# 現在は仮サーバーの ID。本番サーバーへ移行するときは4つとも差し替えること。
+# DISCORD_GUILD_ID / ADMIN_ROLE_ID は部の本番サーバーの ID。
+# MEMBER_ROLE_ID は本番サーバーに部員ロールが無いため空（チェックオフ）。サーバー参加者なら誰でもログインできる。
+# DISCORD_CLIENT_ID はアプリの ID で、サーバーとは無関係なので変更しない。
 [vars]
 DISCORD_CLIENT_ID = "1578065805671923712"
-DISCORD_GUILD_ID = "1494349509113938104"
-MEMBER_ROLE_ID = "1578052724036079676"
-ADMIN_ROLE_ID = "1578060060876218489"
+DISCORD_GUILD_ID = "1489551153577328732"
+MEMBER_ROLE_ID = ""
+ADMIN_ROLE_ID = "1504343606344028250"
 
 # PRプレビュー（wrangler preview）用。本番 DB に触らないよう、プレビュー専用 DB を使う。
 # このブロックがないと Workers Builds のプレビュービルドがエラーになる。
