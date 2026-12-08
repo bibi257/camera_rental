@@ -1,5 +1,6 @@
 /* 機材貸出 — スマホ優先。メモ用紙と付箋の見た目（期日帳と同じ書式）
-   ・1色1役割：柿色の面は主ボタンだけ。薄い柿の面＋濃い柿の文字は「選んだもの」だけ。
+   ・配色はクリームの地＋くすんだセージ／タンベージュ＋温かい墨色の文字
+   ・1色1役割：セージの面は主ボタンだけ。薄いセージの面＋濃いセージの文字は「選んだもの」だけ。
      赤は返却超過・失敗だけ。それ以外の状態は色を持たせず、印の形と文字で区別する
    ・文字は IBM Plex Sans JP、太さは 400 と 600 の2段だけ
    ・角は 4px（付箋・紙）・6px（ボタン・チップ・判子）・10px（欄の帯・パネル）・14px（シート）
@@ -14,43 +15,43 @@
   color-scheme: light;
 
   /* 面と文字 */
-  --bg: #f3f0ea;              /* 和紙の地 */
-  --surface: #fdfeff;
-  --paper: #fffdf9;           /* 紙（一覧のパネル・シート・フォーム） */
-  --sticky: #fff6e5;          /* 付箋（機材カード） */
-  --muted: #eceff2;           /* 写真の下地・無効のボタン */
-  --text: #1b2025;
-  --text-2: #53595f;          /* 補足 */
-  --line: #dbdee2;            /* 区切りの線（装飾） */
-  --line-strong: #82878c;     /* 枠のボタン・判子の枠（3:1 以上） */
-  --rule-dotted: #958a80;     /* 点線の罫・入力欄の下線（3:1 以上） */
+  --bg: #f4ebda;              /* クリームベージュの地 */
+  --surface: #fffefa;
+  --paper: #fffef9;           /* 紙（一覧のパネル・シート・フォーム） */
+  --sticky: #fbf5ea;          /* 付箋（機材カード） */
+  --muted: #ebe4d8;           /* 写真の下地・無効のボタン */
+  --text: #262724;
+  --text-2: #5f5852;          /* 補足 */
+  --line: #e5dccd;            /* 区切りの線（装飾） */
+  --line-strong: #8a8277;     /* 枠のボタン・判子の枠（3:1 以上） */
+  --rule-dotted: #8b8170;     /* 点線の罫・入力欄の下線（3:1 以上） */
 
-  /* 柿：主ボタンの面だけ／選んだものの面と文字 */
-  --accent: #e9a679;
-  --accent-hover: #e2955f;
-  --on-accent: #291507;
-  --accent-soft: #fbede4;
-  --accent-ink: #8a5435;
+  /* セージ：主ボタンの面だけ／選んだものの面と文字 */
+  --accent: #a3b3a2;
+  --accent-hover: #93a592;
+  --on-accent: #1f261e;
+  --accent-soft: #e1e9db;
+  --accent-ink: #4b5c4a;
   --focus: var(--accent-ink);
 
-  /* 副ボタン（.btn-ghost）の面：和紙を一段沈めた色。柿は使わない（主ボタン・選んだものと分ける） */
-  --ghost: #e6e0d6;
-  --ghost-hover: #dcd4c8;
+  /* 副ボタン（.btn-ghost）の面：地を一段沈めたタンベージュ。セージは使わない（主ボタン・選んだものと分ける） */
+  --ghost: #e9dfcd;
+  --ghost-hover: #e0d3bd;
 
   /* 赤：返却超過・失敗だけ */
   --danger: #a21a1b;
   --danger-bg: #ffedeb;
 
   /* 日付の帯（シートの中） */
-  --strip-date: #fdf3ec;
+  --strip-date: #eef1e8;
 
-  /* トースト：画面の上に出る白い帯 */
-  --band-bg: #ffffff;
-  --band-text: #1b2025;
-  --band-border: #d5d8db;
-  --band-mark: #8a5435;
+  /* トースト：画面の上に出る生成りの帯 */
+  --band-bg: #fffef9;
+  --band-text: #262724;
+  --band-border: #e0d7c8;
+  --band-mark: #4b5c4a;
   --band-danger: #a21a1b;
-  --backdrop: rgb(20 24 32 / 0.45);
+  --backdrop: rgb(38 39 36 / 0.45);
 
   --img-grain: url("/assets/texture/paper-grain.webp");
 
@@ -88,12 +89,12 @@
   --photo-h: 160px;     /* 640px 以上の利用者画面と管理画面：上に横幅いっぱい */
 
   /* 影 */
-  --shadow-sticky: 0 1px 1px rgb(120 80 50 / 0.07),
-    0 9px 12px -8px rgb(120 80 50 / 0.32);
-  --shadow-sheet: 0 1px 2px rgb(120 80 50 / 0.06),
-    0 7px 14px -9px rgb(120 80 50 / 0.24);
-  --shadow-paper: 0 -1px 3px rgb(120 80 50 / 0.05),
-    0 -12px 32px -8px rgb(120 80 50 / 0.14);
+  --shadow-sticky: 0 1px 1px rgb(105 90 70 / 0.07),
+    0 9px 12px -8px rgb(105 90 70 / 0.32);
+  --shadow-sheet: 0 1px 2px rgb(105 90 70 / 0.06),
+    0 7px 14px -9px rgb(105 90 70 / 0.24);
+  --shadow-paper: 0 -1px 3px rgb(105 90 70 / 0.05),
+    0 -12px 32px -8px rgb(105 90 70 / 0.14);
 
   /* 動き */
   --dur-fast: 120ms;
