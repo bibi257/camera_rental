@@ -6,7 +6,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/double-loan.test.mjs && node tests/loan-details.test.mjs && node tests/member-admin.test.mjs && node tests/categories.test.mjs && node tests/webhook.test.mjs && node tests/equipment-input.test.mjs && node tests/temporary-limit.test.mjs"
+    "test": "node tests/double-loan.test.mjs && node tests/loan-details.test.mjs && node tests/member-admin.test.mjs && node tests/categories.test.mjs && node tests/webhook.test.mjs && node tests/equipment-input.test.mjs && node tests/temporary-limit.test.mjs && node tests/session-key.test.mjs"
   },
   "dependencies": {
     "hono": "^4.0.0"

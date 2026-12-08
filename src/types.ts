@@ -5,7 +5,8 @@ export type Env = {
   ASSETS: Fetcher;
   // セッション Cookie の署名用シークレット（本番は Secret、ローカルは .dev.vars）。
   COOKIE_SECRET: string;
-  // "1" のときだけ /auth/dev-login を有効にする。ローカル専用、本番では設定しない。
+  // "1" のときだけ /auth/dev-login を有効にする。ローカル（.dev.vars）とプレビュー（wrangler.toml の [previews.vars]）だけで設定する。
+  // 本番には [vars]・Secret・ダッシュボードのどれでも設定しない。詳しくは README の「仮ログイン（dev-login）」。
   ENABLE_DEV_LOGIN?: string;
   // Discord OAuth（Worker の Secret で設定）。値は未設定の可能性があるので、使う前に存在を確認する。
   DISCORD_CLIENT_ID: string;

@@ -149,9 +149,8 @@ authRoutes.get("/auth/callback", async (c) => {
 });
 
 // 仮ログイン（ローカル・プレビュー専用）が有効か。
-// ENABLE_DEV_LOGIN が "1" のときだけ有効。ローカルは .dev.vars、プレビューは wrangler.toml の [previews.vars] で渡す。
-// ホスト名では判定しない。本番の版の Version URL（<8桁16進>-camera-rental.<サブドメイン>.workers.dev）は
-// プレビューと同じ形のホスト名で、本番の DB につながるため。本番の [vars] には ENABLE_DEV_LOGIN を書かないこと。
+// ENABLE_DEV_LOGIN が "1" のときだけ有効（ホスト名では判定しない）。
+// 本番には ENABLE_DEV_LOGIN を設定しないこと。理由と設定場所は README の「仮ログイン（dev-login）」。
 function devLoginEnabled(c: Context<AppEnv>): boolean {
   return c.env.ENABLE_DEV_LOGIN === "1";
 }

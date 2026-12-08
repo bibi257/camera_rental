@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
-import { readSessionToken, verifySession } from "../lib/auth-cookie";
+import { readSessionToken, sessionSecret, verifySession } from "../lib/auth-cookie";
 import type { AppEnv, Member } from "../types";
 
 type AuthResult = { member: Member } | { status: 401 | 403; error: string };
@@ -8,7 +8,7 @@ type AuthResult = { member: Member } | { status: 401 | 403; error: string };
 // Cookie の検証 → members の取得 → 有効フラグの確認までをまとめて行う。
 async function authenticate(c: Context<AppEnv>): Promise<AuthResult> {
   const token = readSessionToken(c);
-  const session = token ? await verifySession(token, c.env.COOKIE_SECRET) : null;
+  const session = token ? await verifySession(token, sessionSecret(c.env)) : null;
   if (!session) return { status: 401, error: "ログインが必要です。" };
 
   const member = await c.env.DB.prepare(

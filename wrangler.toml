@@ -19,9 +19,9 @@ migrations_dir = "migrations"
 # リポジトリに書かず、Worker の Secret（Variables and Secrets）で設定する。
 # MEMBER_ROLE_ID は未設定なら部員ロールのチェックをしない（サーバー参加者ならログインできる）。
 
-# PRプレビュー（wrangler preview）用の設定。プレビューは本番の [vars] やバインディングを引き継がない。
-# プレビューだけで仮ログイン（dev-login）を有効にする。本番にはこの値は渡らない。
-# 本番の [vars] には ENABLE_DEV_LOGIN を書かないこと（本番で誰でも管理者としてログインできてしまう）。
+# PRプレビュー（wrangler preview）用の設定。プレビューは本番の [vars]・Secret・バインディングを引き継がない。
+# プレビューでは Discord ログインを使わず、仮ログイン（dev-login）だけを使うので、Discord の vars は写していない。
+# 本番の [vars] には ENABLE_DEV_LOGIN を書かないこと。詳しくは README の「仮ログイン（dev-login）」。
 [previews.vars]
 ENABLE_DEV_LOGIN = "1"
 

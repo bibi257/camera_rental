@@ -110,8 +110,19 @@ const COOKIE_ATTRIBUTES = {
   path: "/",
 };
 
+// セッションの署名に使う鍵。仮ログイン（dev-login）が有効な環境（ローカル・プレビュー）では、
+// COOKIE_SECRET に印を足した別の鍵にする。プレビューの COOKIE_SECRET が本番と同じ値でも、
+// プレビューで発行した Cookie は本番では検証に通らない。本番の鍵は COOKIE_SECRET のまま（既存のログインは切れない）。
+// COOKIE_SECRET が空なら空のまま返し、署名・検証の側で設定ミスとして例外にする。
+const DEV_LOGIN_KEY_SUFFIX = "\u0000dev-login-session";
+
+export function sessionSecret(env: AppEnv["Bindings"]): string {
+  if (!env.COOKIE_SECRET) return "";
+  return env.ENABLE_DEV_LOGIN === "1" ? env.COOKIE_SECRET + DEV_LOGIN_KEY_SUFFIX : env.COOKIE_SECRET;
+}
+
 export async function setSessionCookie(c: Context<AppEnv>, memberId: number): Promise<void> {
-  const token = await signSession(memberId, c.env.COOKIE_SECRET);
+  const token = await signSession(memberId, sessionSecret(c.env));
   setCookie(c, SESSION_COOKIE, token, { ...COOKIE_ATTRIBUTES, maxAge: SESSION_TTL_SECONDS });
 }
 
