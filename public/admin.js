@@ -348,9 +348,9 @@
     file.dataset.action = "upload-image";
     file.dataset.equipmentId = item.id;
     file.dataset.name = item.name;
-    file.setAttribute("aria-label", item.name + (item.has_image ? "の画像を差し替える" : "の画像を選ぶ"));
+    file.setAttribute("aria-label", item.name + (item.has_image ? "の写真を差し替える" : "の写真を選ぶ"));
     pick.appendChild(file);
-    pick.appendChild(make("span", "btn btn-ghost", item.has_image ? "画像を差し替える" : "画像を選ぶ"));
+    pick.appendChild(make("span", "btn btn-ghost", item.has_image ? "写真を差し替える" : "写真を選ぶ"));
     row.appendChild(pick);
     box.appendChild(row);
 
@@ -572,7 +572,7 @@
     }
 
     if (btn.dataset.action === "category-delete") {
-      if (!window.confirm("『" + name + "』を削除します。その種類の機材は『" + FALLBACK_CATEGORY + "』に移ります。よろしいですか？")) {
+      if (!window.confirm("「" + name + "」を削除します。その種類の機材は「" + FALLBACK_CATEGORY + "」に移ります。よろしいですか？")) {
         return;
       }
       runAction({
@@ -692,7 +692,7 @@
         state.imageVersion = String(Date.now());
         resetAddForm();
         if (photoWarning) {
-          showToast(text + "写真は保存できませんでした：" + photoWarning + " 一覧の「画像を選ぶ」から登録し直してください。", "error");
+          showToast(text + "写真は保存できませんでした: " + photoWarning + " 一覧の「写真を選ぶ」から登録し直してください。", "error");
         } else {
           showToast(hasPhoto ? text + "写真も保存しました。" : text, "ok");
         }

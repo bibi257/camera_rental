@@ -111,10 +111,10 @@ async function firstConflictingReservationStart(
 function reservedDetail(start: string, today: string): { message: string; latest_due_date: string | null } {
   const latest = addDays(start, -1);
   if (latest < today) {
-    return { message: "予約の受け取り待ちがあるため、今日からは借りられません", latest_due_date: null };
+    return { message: "受け取り待ちの予約があるため、今日からは借りられません", latest_due_date: null };
   }
   return {
-    message: `${formatDueLabel(start)} から予約があります。返却日を ${formatDueLabel(latest)} までにしてください`,
+    message: `${formatDueLabel(start)} から予約があります。返却日は ${formatDueLabel(latest)} までにしてください`,
     latest_due_date: latest,
   };
 }
@@ -142,7 +142,7 @@ async function diagnoseLoan(
     return { equipment_id: equipmentId, reason: "banned", message: BANNED_MESSAGE };
   }
   if (equipment.condition === "retired") {
-    return { equipment_id: equipmentId, reason: "unavailable", message: "この機材は貸し出しできません" };
+    return { equipment_id: equipmentId, reason: "unavailable", message: "この機材は貸出できません" };
   }
   if (equipment.condition === "repair") {
     return { equipment_id: equipmentId, reason: "unavailable", message: "修理中のため借りられません" };

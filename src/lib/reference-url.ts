@@ -5,7 +5,7 @@ export const REFERENCE_URL_MAX_LENGTH = 500;
 export const REFERENCE_URL_INVALID = Symbol("reference-url-invalid");
 
 export const REFERENCE_URL_ERROR =
-  "参照URLは http:// または https:// で始まる 500 字以内の URL で入力してください。";
+  "参照URLは http:// または https:// で始まる 500 字以内で入力してください。";
 
 // 未指定・null・空白だけは null（DB は NULL）。文字列なら前後の空白を除いて検証する。
 // 文字列以外・形式が不正・500 字超は REFERENCE_URL_INVALID。
