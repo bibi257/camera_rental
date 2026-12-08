@@ -617,7 +617,8 @@ main::-webkit-scrollbar {
 }
 
 .temp-add {
-  margin-top: var(--sp-2);
+  margin-top: var(--sp-3);
+  margin-bottom: var(--sp-5);
 }
 
 .facts {
