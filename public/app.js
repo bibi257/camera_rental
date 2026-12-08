@@ -884,7 +884,7 @@
     if (!value) return "返却日を指定してください。";
     var today = jstToday();
     if (value < today || value > addDays(today, MAX_DAYS)) {
-      return "返却日は今日から30日以内で選んでください。";
+      return "返却日は今日から 30 日以内で選んでください。";
     }
     return "";
   }
@@ -984,8 +984,8 @@
     }
     if (value > addDays(from, MAX_DAYS)) {
       return reserve
-        ? "返却日は借りる日から30日以内で選んでください。"
-        : "返却日は今日から30日以内で選んでください。";
+        ? "返却日は借りる日から 30 日以内で選んでください。"
+        : "返却日は今日から 30 日以内で選んでください。";
     }
     return "";
   }

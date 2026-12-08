@@ -541,7 +541,7 @@ adminRoutes.put("/api/admin/equipment/:id/image", requireAdmin, async (c) => {
 
   // 宣言された形式と中身が一致することを確認する（別形式の偽装や壊れたデータを入れない）。
   if (sniffImageType(bytes) !== contentType) {
-    return c.json({ error: "画像の形式が Content-Type と一致しません" }, 400);
+    return c.json({ error: "画像の内容と形式が一致しません" }, 400);
   }
 
   const updated = await c.env.DB.prepare(
@@ -620,7 +620,7 @@ adminRoutes.put("/api/admin/categories/order", requireAdmin, async (c) => {
     names.length !== currentSet.size ||
     !names.every((n) => currentSet.has(n))
   ) {
-    return c.json({ error: "種類の一覧が変わっています。画面を読み直してからもう一度お試しください。" }, 400);
+    return c.json({ error: "種類の一覧が変わっています。画面を再読み込みしてからもう一度お試しください。" }, 400);
   }
 
   if (names.length > 0) {
