@@ -100,6 +100,10 @@ npm test
 | `DISCORD_CLIENT_SECRET` | Discord OAuth のクライアントシークレット |
 | `COOKIE_SECRET` | セッション Cookie の署名用シークレット |
 | `DISCORD_WEBHOOK_URL` | 通知先 Discord Webhook の URL |
+| `DISCORD_CLIENT_ID` | Discord アプリのクライアント ID |
+| `DISCORD_GUILD_ID` | 対象の Discord サーバー（ギルド）ID |
+| `ADMIN_ROLE_ID` | 管理者ロールの ID |
+| `MEMBER_ROLE_ID` | 部員ロールの ID（任意。未設定なら部員ロールのチェックをしない） |
 
 設定方法（CLI の例）:
 
@@ -111,14 +115,7 @@ npx wrangler secret put DISCORD_CLIENT_SECRET
 
 ## 環境変数
 
-次の値は `wrangler.toml` の `[vars]` もしくはダッシュボードの環境変数で設定します。
-
-| 名前 | 用途 |
-| --- | --- |
-| `DISCORD_CLIENT_ID` | Discord アプリのクライアント ID |
-| `DISCORD_GUILD_ID` | 対象の Discord サーバー（ギルド）ID |
-| `MEMBER_ROLE_ID` | 部員ロールの ID |
-| `ADMIN_ROLE_ID` | 管理者ロールの ID |
+Discord 関連の ID も含め、設定値はすべて上記の Secret（Worker の Variables and Secrets）で設定します。`wrangler.toml` には書きません。
 
 ## Cloudflare へのデプロイ
 
@@ -128,7 +125,7 @@ GitHub リポジトリを Cloudflare ダッシュボードからインポート�
 2. Cloudflare ダッシュボードで **Workers & Pages** → **Create** → **Import a repository** を選び、この GitHub リポジトリを選択する
 3. Worker 名は `camera-rental` とする（`wrangler.toml` の `name` と一致させる）
 4. ビルド設定はデフォルトのまま（ビルドコマンドは不要、デプロイコマンドは `npx wrangler deploy`）
-5. Worker の **Settings** → **Variables and Secrets** で、上記の Secret と環境変数を登録する
+5. Worker の **Settings** → **Variables and Secrets** で、上記の Secret を登録する
 6. デプロイ完了後、表示された URL にアクセスして `機材貸出（準備中）` のページが表示されることを確認する
 
 ## 認証
