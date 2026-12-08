@@ -25,7 +25,13 @@ DISCORD_GUILD_ID = "1489551153577328732"
 MEMBER_ROLE_ID = ""
 ADMIN_ROLE_ID = "1504343606344028250"
 
-# PRプレビュー（wrangler preview）用。本番 DB に触らないよう、プレビュー専用 DB を使う。
+# PRプレビュー（wrangler preview）用の設定。プレビューは本番の [vars] やバインディングを引き継がない。
+# プレビューだけで仮ログイン（dev-login）を有効にする。本番にはこの値は渡らない。
+# 本番の [vars] には ENABLE_DEV_LOGIN を書かないこと（本番で誰でも管理者としてログインできてしまう）。
+[previews.vars]
+ENABLE_DEV_LOGIN = "1"
+
+# 本番 DB に触らないよう、プレビュー専用 DB を使う。
 # このブロックがないと Workers Builds のプレビュービルドがエラーになる。
 [[previews.d1_databases]]
 binding = "DB"
