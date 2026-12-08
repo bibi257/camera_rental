@@ -226,7 +226,9 @@ Discord OAuth でログインします。流れは次のとおりです。
 - `DISCORD_WEBHOOK_URL`（Secret）が未設定なら、何もせず通知しません。ローカルでは `.dev.vars` に書けば送られます。
 - 通知の送信は 5 秒でタイムアウトします。Discord 側のエラーや通信失敗があっても、貸出・返却は成功扱い（201 / 200）のままです。失敗の状態（HTTP ステータスや例外の種類）だけを Worker のログに残し、Webhook URL はログに出しません。
 
-**dev-login はローカルとプレビュー環境だけです。** `ENABLE_DEV_LOGIN=1` のとき（`.dev.vars`、ローカル）と、プレビュー用のホスト（`<8桁の16進>-camera-rental.tdu-photoclub.workers.dev`。本番とは別の DB）で有効になり、それ以外は 404 を返します。プレビューでは管理者としてもログインできるので、プレビューの URL は部外に出さないでください。`ENABLE_DEV_LOGIN` は本番の Worker には設定しないでください。
+**dev-login はローカルとプレビュー環境だけです。** `ENABLE_DEV_LOGIN=1` のときだけ有効で、それ以外は 404 を返します。ローカルは `.dev.vars` に、プレビュー（本番とは別の DB）は `wrangler.toml` の `[previews.vars]` に書いています。プレビューでは管理者としてもログインできるので、プレビューの URL は部外に出さないでください。`ENABLE_DEV_LOGIN` は本番の `[vars]` にも Secret にも設定しないでください。
+
+ホスト名では判定しません。本番の版にも `<8桁の16進>-camera-rental.<サブドメイン>.workers.dev` の形の Version URL があり、プレビューと見分けがつかないうえ、本番の DB につながるためです。
 
 Cookie の属性は HttpOnly / Secure / SameSite=Lax / Path=/ / Max-Age 30 日です。ローカル（`http://localhost`）でも Secure 付きで発行するため、Secure Cookie を扱えないブラウザでは動作しない場合があります。
 
