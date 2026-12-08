@@ -1682,6 +1682,28 @@ body.has-selection main {
     gap: var(--sp-4);
   }
 
+  /* 管理画面の2列表示では、編集フォームのボタンをカードの下端からの距離でそろえる */
+  #view-admin #equipment-list .card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  #view-admin #equipment-list .admin-details {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+  }
+
+  #view-admin #equipment-list .admin-edit {
+    flex: 1 1 auto;
+    align-content: start;
+  }
+
+  #view-admin #equipment-list .admin-edit > .btn-primary {
+    margin-top: auto;
+  }
+
   .catalog .card {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "photo" "body";
