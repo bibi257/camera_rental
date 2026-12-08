@@ -115,13 +115,14 @@ npx wrangler secret put DISCORD_CLIENT_SECRET
 
 ## 環境変数
 
-秘密でない設定値は `wrangler.toml` に書きます。秘密の値は上記の Secret で設定します。
+本番の設定値は、Discord 関連の ID も含めて、すべて上記の Secret（Worker の Variables and Secrets）で設定します。`wrangler.toml` の本番の設定には書きません。
+
+例外は次の 2 つです。
 
 | 書く場所 | 名前 | 内容 |
 | --- | --- | --- |
-| `wrangler.toml` の `[vars]`（本番） | `DISCORD_CLIENT_ID` / `DISCORD_GUILD_ID` / `ADMIN_ROLE_ID` / `MEMBER_ROLE_ID` | Discord の公開 ID |
 | `wrangler.toml` の `[previews.vars]`（プレビューだけ） | `ENABLE_DEV_LOGIN = "1"` | 仮ログインを有効にする。**本番には設定しない**（下記「仮ログイン（dev-login）」） |
-| `.dev.vars`（ローカルだけ） | `ENABLE_DEV_LOGIN=1` ほか Secret の値 | ローカルで試すときに使う |
+| `.dev.vars`（ローカルだけ） | `ENABLE_DEV_LOGIN=1` と、上記の Secret の値 | ローカルで試すときに使う |
 
 ## Cloudflare へのデプロイ
 
@@ -132,7 +133,9 @@ GitHub リポジトリを Cloudflare ダッシュボードからインポート�
 3. Worker 名は `camera-rental` とする（`wrangler.toml` の `name` と一致させる）
 4. ビルド設定はデフォルトのまま（ビルドコマンドは不要、デプロイコマンドは `npx wrangler deploy`）
 5. Worker の **Settings** → **Variables and Secrets** で、上記の Secret を登録する
-6. デプロイ完了後、表示された URL にアクセスして `機材貸出（準備中）` のページが表示されることを確認する
+6. Worker の **Settings** → **Domains & Routes** で **Version URLs** を無効にする（理由は下記「仮ログイン（dev-login）」）
+7. プレビューを使う場合は、Worker の **Previews** の設定で、プレビュー用の Secret `COOKIE_SECRET` を**本番と別の値で**登録する（未設定だとプレビューの仮ログインが 500 になる）
+8. デプロイ完了後、表示された URL にアクセスして `機材貸出（準備中）` のページが表示されることを確認する
 
 ## 認証
 
@@ -164,9 +167,10 @@ Discord OAuth でログインします。流れは次のとおりです。
 - ローカルは `.dev.vars` に、プレビューは `wrangler.toml` の `[previews.vars]` に書いています。
 - **本番には、`[vars]`・Secret・ダッシュボードのどれでも設定しないでください。** 本番で誰でも管理者としてログインできてしまいます。
 - ホスト名では判定しません。本番の版にも `<版 ID の先頭 8 桁>-camera-rental.tdu-photoclub.workers.dev` の形の Version URL があり、プレビューの URL と見分けがつかないうえ、本番の DB につながるためです。古い版の Version URL は古いコードのまま動くので、Cloudflare の Worker の **Settings** → **Domains & Routes** で **Version URLs** を無効にしておきます。
-- 仮ログインが有効な環境では、セッション Cookie の署名に `COOKIE_SECRET` とは別の鍵を使います（`src/lib/auth-cookie.ts` の `sessionSecret`）。プレビューで発行した Cookie は、本番では通りません。
+- 仮ログインが有効な環境では、セッション Cookie の署名に `COOKIE_SECRET` とは別の鍵を使います（`src/lib/auth-cookie.ts` の `sessionSecret`）。このしくみが入った後のコードで動くプレビューなら、発行した Cookie は本番では通りません。
+- ただし、このしくみより前のコードで動く古いプレビューや、古い本番の版の Version URL は、`COOKIE_SECRET` そのもので署名します。プレビューの `COOKIE_SECRET` が本番と同じ値だと、そこで仮ログインして得た Cookie は本番でも 30 日間通ります。そのため、**プレビューの `COOKIE_SECRET` は本番と別の値にしてください**（コードで鍵を分けているのは、その保険です）。古いプレビューや Version URL が使われた可能性があるときは、本番の `COOKIE_SECRET` を作り直して、既存のログインをすべて無効にします（部員は全員ログインし直しになります）。
 
-**プレビュー**は、`main` 以外のブランチを push したときに Workers Builds が作る環境です（Worker Previews。プレビュー用のデプロイコマンドは `npx wrangler preview`）。URL は PR の Cloudflare のコメントか、ダッシュボードの Worker の **Previews** で確認します。本番とは別の DB（`[[previews.d1_databases]]`）を使い、本番の `[vars]`・Secret は引き継ぎません。仮ログインのため、プレビューにも `COOKIE_SECRET` を本番と別の値で設定します（Worker の **Previews** の設定）。プレビューでは管理者としてもログインできるので、プレビューの URL は部外に出さないでください。
+**プレビュー**は、`main` 以外のブランチを push したときに Workers Builds が作る環境です（Worker Previews。プレビュー用のデプロイコマンドは `npx wrangler preview`）。URL は PR の Cloudflare のコメントか、ダッシュボードの Worker の **Previews** で確認します。本番とは別の DB（`[[previews.d1_databases]]`）を使い、本番の Secret は引き継ぎません。仮ログインのため、プレビューにも `COOKIE_SECRET` を本番と別の値で設定します（Worker の **Previews** の設定。未設定だと仮ログインは 500 で「COOKIE_SECRET が未設定です」と返します）。プレビューでは管理者としてもログインできるので、プレビューの URL は部外に出さないでください。
 
 ## API
 

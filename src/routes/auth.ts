@@ -211,6 +211,11 @@ authRoutes.get("/auth/dev-login", (c) => {
 // 無効な環境では常に 404。
 authRoutes.post("/auth/dev-login", async (c) => {
   if (!devLoginEnabled(c)) return c.json({ error: "Not Found" }, 404);
+  // COOKIE_SECRET が未設定だと、仮ユーザーを DB に書いた後でセッションの発行に失敗する。DB に触る前に止める。
+  // プレビューは本番の Secret を引き継がないので、設定し忘れやすい（README の「仮ログイン（dev-login）」）。
+  if (!c.env.COOKIE_SECRET) {
+    return c.json({ error: "COOKIE_SECRET が未設定です。この環境の Secret に設定してください。" }, 500);
+  }
 
   const body = await c.req.json<{ member_id?: unknown; role?: unknown }>().catch(() => null);
 

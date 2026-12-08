@@ -61,6 +61,7 @@ function isSessionPayload(value: unknown): value is SessionPayload {
   );
 }
 
+// 鍵（secret）は sessionSecret(c.env) を渡す。
 export async function signSession(
   memberId: number,
   secret: string,
@@ -73,7 +74,7 @@ export async function signSession(
   return `${payloadPart}.${toBase64Url(signature)}`;
 }
 
-// 検証に成功したら payload を返す。形式不正・署名不一致・期限切れは null。
+// 検証に成功したら payload を返す。形式不正・署名不一致・期限切れは null。鍵（secret）は sessionSecret(c.env) を渡す。
 export async function verifySession(
   token: string,
   secret: string,
@@ -110,12 +111,16 @@ const COOKIE_ATTRIBUTES = {
   path: "/",
 };
 
-// セッションの署名に使う鍵。仮ログイン（dev-login）が有効な環境（ローカル・プレビュー）では、
-// COOKIE_SECRET に印を足した別の鍵にする。プレビューの COOKIE_SECRET が本番と同じ値でも、
-// プレビューで発行した Cookie は本番では検証に通らない。本番の鍵は COOKIE_SECRET のまま（既存のログインは切れない）。
-// COOKIE_SECRET が空なら空のまま返し、署名・検証の側で設定ミスとして例外にする。
+// 仮ログインが有効な環境で、COOKIE_SECRET の後ろに足す印。
+// 区切りに NUL を使うのは、COOKIE_SECRET（ランダムな英数字などの文字列）に含まれない文字で、
+// 「COOKIE_SECRET + 印」が別の COOKIE_SECRET の値と偶然一致しないようにするため。別の文字に変えないこと。
 const DEV_LOGIN_KEY_SUFFIX = "\u0000dev-login-session";
 
+// セッションの署名に使う鍵。signSession / verifySession には、必ずこの関数を通した鍵を渡す（c.env.COOKIE_SECRET を直接渡さない）。
+// 仮ログイン（dev-login）が有効な環境（ローカル・プレビュー）では、COOKIE_SECRET に印を足した別の鍵にする。
+// プレビューの COOKIE_SECRET が本番と同じ値でも、このコード以降のプレビューで発行した Cookie は本番で検証に通らない（保険）。
+// 本番の鍵は COOKIE_SECRET のまま（既存のログインは切れない）。
+// COOKIE_SECRET が空なら空のまま返し、署名・検証の側で設定ミスとして例外にする。
 export function sessionSecret(env: AppEnv["Bindings"]): string {
   if (!env.COOKIE_SECRET) return "";
   return env.ENABLE_DEV_LOGIN === "1" ? env.COOKIE_SECRET + DEV_LOGIN_KEY_SUFFIX : env.COOKIE_SECRET;

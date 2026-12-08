@@ -2,23 +2,12 @@
 // 実行: npm test
 // 0001〜0007 を :memory: DB に適用し、D1 の一部（prepare / bind / first / all / run）を node:sqlite で真似て呼ぶ。
 
-import { registerHooks } from 'node:module';
+import { createRunner } from './helpers.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import assert from 'node:assert/strict';
-
-registerHooks({
-  resolve(specifier, context, next) {
-    try {
-      return next(specifier, context);
-    } catch (err) {
-      if (specifier.startsWith('.') && !/\.[a-z]+$/.test(specifier)) return next(`${specifier}.ts`, context);
-      throw err;
-    }
-  },
-});
 
 const { insertEquipmentAutoId, LIMIT_REACHED } = await import('../src/lib/equipment-create.ts');
 
@@ -72,8 +61,7 @@ function create(db, memberId = MEMBER) {
   });
 }
 
-const tests = [];
-const test = (name, fn) => tests.push({ name, fn });
+const { test, run } = createRunner();
 
 test('上限までは作れ、上限に達すると LIMIT_REACHED を返して追加しない', async () => {
   const db = setup();
@@ -126,16 +114,4 @@ test('creatorLimit を指定しなければ上限はない（管理者）', asyn
   }
 });
 
-let failed = 0;
-for (const { name, fn } of tests) {
-  try {
-    await fn();
-    console.log(`ok - ${name}`);
-  } catch (err) {
-    failed++;
-    console.log(`not ok - ${name}`);
-    console.log(err);
-  }
-}
-console.log(`temporary-limit: ${tests.length - failed}/${tests.length} passed`);
-if (failed > 0) process.exit(1);
+await run('temporary-limit');
