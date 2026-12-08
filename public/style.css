@@ -33,6 +33,10 @@
   --accent-ink: #8a5435;
   --focus: var(--accent-ink);
 
+  /* 副ボタン（.btn-ghost）の面：和紙を一段沈めた色。柿は使わない（主ボタン・選んだものと分ける） */
+  --ghost: #e6e0d6;
+  --ghost-hover: #dcd4c8;
+
   /* 赤：返却超過・失敗だけ */
   --danger: #a21a1b;
   --danger-bg: #ffedeb;
@@ -398,14 +402,14 @@ main::-webkit-scrollbar {
 }
 
 .btn-ghost {
-  background: var(--accent-soft);
+  background: var(--ghost);
   border-color: transparent;
   color: var(--text);
 }
 
 .btn-ghost:hover {
+  background: var(--ghost-hover);
   border-color: transparent;
-  filter: brightness(0.97);
 }
 
 .btn:active:not(:disabled) {
