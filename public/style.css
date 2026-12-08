@@ -1733,6 +1733,16 @@ body.has-selection main {
     padding-right: 0;
   }
 
+  /* ボタンはカードの下端からの距離でそろえる（本文の長さで位置がずれないように） */
+  .catalog .card-body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .catalog .card-body > button:first-of-type {
+    margin-top: auto;
+  }
+
 }
 
 /* ---------- 動き（出てくるものだけ。ease-out） ---------- */
