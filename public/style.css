@@ -70,7 +70,7 @@
   --accent-ink: var(--a-11);
   --focus: var(--accent-ink);
 
-  /* 副ボタン（.btn-ghost）：第2のアクセントにせず、無彩色の段階の1段（地より2段沈めた面） */
+  /* 副ボタン（.btn-ghost）：段階色の橙の面（淡い橙）。文字は濃い本文色 */
   --ghost: #f9c49a;
   --ghost-hover: #f2af74;
 
