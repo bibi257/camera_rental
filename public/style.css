@@ -848,6 +848,12 @@ main::-webkit-scrollbar {
     0 0 16px color-mix(in srgb, var(--accent) 65%, transparent);
 }
 
+.pick-btn[aria-pressed="true"] {
+  border-color: var(--accent-ink);
+  color: var(--accent-ink);
+  font-weight: var(--fw-bold);
+}
+
 /* ---------- 画面下の固定バー（1 点以上選ぶと出る） ---------- */
 
 .select-bar {

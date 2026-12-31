@@ -138,6 +138,7 @@
       var head = el("div", "cal-head");
       var prev = el("button", "cal-nav", "‹");
       prev.type = "button";
+      prev.dataset.nav = "prev";
       prev.setAttribute("aria-label", "前の月");
       var lastOfPrev = addDays(view, -1);
       prev.disabled = !!b.min && lastOfPrev < b.min;
@@ -145,14 +146,15 @@
       title.setAttribute("aria-live", "polite");
       var next = el("button", "cal-nav", "›");
       next.type = "button";
+      next.dataset.nav = "next";
       next.setAttribute("aria-label", "次の月");
       var firstOfNext = new Date(Date.UTC(y, m + 1, 1));
       next.disabled = !!b.max && firstOfNext > b.max;
       prev.addEventListener("click", function () {
-        move(new Date(Date.UTC(y, m - 1, 1)), false);
+        move(new Date(Date.UTC(y, m - 1, 1)), "prev");
       });
       next.addEventListener("click", function () {
-        move(firstOfNext, false);
+        move(firstOfNext, "next");
       });
       head.appendChild(prev);
       head.appendChild(title);
@@ -208,9 +210,9 @@
       cal.appendChild(foot);
     }
 
-    // 表示する月を変える。focusDay なら選んでいる日にフォーカスを移す
-    function move(d, focusDay) {
-      if (focusDay) {
+    // 表示する月を変える。focusTarget が true なら選んでいる日に、"prev"/"next" なら押した月送りボタンへ戻す
+    function move(d, focusTarget) {
+      if (focusTarget === true) {
         cursor = d;
       } else {
         // 月を送ったら、カーソルはその月の同じ日（なければ月末）に
@@ -219,7 +221,16 @@
       }
       view = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), 1));
       render();
-      if (focusDay) {
+      if (focusTarget === "prev" || focusTarget === "next") {
+        var nav = cal.querySelector('.cal-nav[data-nav="' + focusTarget + '"]');
+        if (nav && !nav.disabled) {
+          nav.focus();
+          return;
+        }
+        // 端の月で押せなくなったら、選択中の日へ移す
+        var fallback = cal.querySelector('[data-date="' + fmt(cursor) + '"]');
+        if (fallback) fallback.focus();
+      } else if (focusTarget === true) {
         var target = cal.querySelector('[data-date="' + fmt(cursor) + '"]');
         if (target) target.focus();
       }
@@ -286,9 +297,15 @@
       }
     });
 
-    // シートを閉じたらカレンダーも畳む
+    // シートを閉じたらカレンダーも畳む。カレンダーが開いている間の cancel（Esc）はカレンダーだけ閉じる
     var dialog = input.closest("dialog");
     if (dialog) {
+      dialog.addEventListener("cancel", function (e) {
+        if (!cal.hidden) {
+          e.preventDefault();
+          close(true);
+        }
+      });
       dialog.addEventListener("close", function () {
         close(false);
       });
