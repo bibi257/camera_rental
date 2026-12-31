@@ -84,6 +84,21 @@ test('機材が多すぎるときはフィールド上限内で「…ほか N �
   assert.match(value, /…ほか \d+ 点$/);
 });
 
+test('絵文字の多い備考: 200 字以内は切られず、超えてもサロゲートペアが割れない', () => {
+  const under = `a${'📷'.repeat(120)}`; // 121 コードポイント（UTF-16 で 241 単位）
+  const msgUnder = buildBorrowMessage(alice, [{ id: 'CAM01', name: 'α7 III', due_date: '2026-12-10', note: under }], NOW);
+  const valUnder = field(msgUnder, '機材').value;
+  assert.ok(valUnder.isWellFormed());
+  assert.equal(valUnder, `**α7 III（CAM01）**\n　└ 備考: ${under}`);
+
+  const over = `a${'📷'.repeat(250)}`; // 251 コードポイント
+  const msgOver = buildBorrowMessage(alice, [{ id: 'CAM01', name: 'α7 III', due_date: '2026-12-10', note: over }], NOW);
+  const valOver = field(msgOver, '機材').value;
+  assert.ok(valOver.isWellFormed());
+  assert.equal(valOver, `**α7 III（CAM01）**\n　└ 備考: a${'📷'.repeat(199)}…`);
+  assert.ok(valOver.length <= 1024);
+});
+
 test('予約: 期間が同じなら見出し、違えば行ごと', () => {
   const one = buildReservationMessage(
     alice,

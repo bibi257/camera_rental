@@ -376,6 +376,41 @@ adminRoutes.post("/api/admin/loans/:id/return", requireAdmin, async (c) => {
   return c.json(returned);
 });
 
+// 有効な予約（返却日が今日以降）の一覧。開始日の早い順。備考と予約者の有効状態を含む。
+adminRoutes.get("/api/admin/reservations", requireAdmin, async (c) => {
+  const today = jstToday();
+  const { results } = await c.env.DB.prepare(
+    `SELECT r.id AS reservation_id, r.equipment_id, e.name AS equipment_name,
+            r.member_id, m.name AS member_name, m.is_active AS member_active,
+            r.start_date, r.end_date, r.note, r.created_at
+     FROM reservations r
+     JOIN equipment e ON e.id = r.equipment_id
+     JOIN members m ON m.id = r.member_id
+     WHERE r.status = 'active' AND r.end_date >= ?
+     ORDER BY r.start_date ASC, r.id ASC`,
+  )
+    .bind(today)
+    .all<{
+      reservation_id: number;
+      equipment_id: string;
+      equipment_name: string;
+      member_id: number;
+      member_name: string;
+      member_active: number;
+      start_date: string;
+      end_date: string;
+      note: string | null;
+      created_at: string;
+    }>();
+
+  return c.json(
+    results.map((row) => ({
+      ...row,
+      member_active: row.member_active === 1,
+    })),
+  );
+});
+
 // 機材を追加する。condition は available で作る。
 // id は任意。未指定・空文字なら種類の接頭辞と連番でサーバーが割り当てる（CAM001 など）。
 adminRoutes.post("/api/admin/equipment", requireAdmin, async (c) => {
