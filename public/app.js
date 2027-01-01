@@ -228,8 +228,9 @@
 
   // 未ログイン表示に切り替え。message があれば理由を出す
   function showGuest(message) {
-    if (el.loanSheet.open) el.loanSheet.close();
-    if (el.dueSheet.open) el.dueSheet.close();
+    Array.prototype.forEach.call(document.querySelectorAll("dialog[open]"), function (d) {
+      d.close();
+    });
     state.items = null;
     state.mine = [];
     state.mineLoanIds = {};
@@ -410,7 +411,13 @@
       showToast("一度に選べるのは" + MAX_ITEMS + "点までです。", "error");
       return;
     } else {
-      state.selected.push({ id: id, name: name, status: status });
+      var item = itemById(id);
+      state.selected.push({
+        id: id,
+        name: name,
+        status: status,
+        next_reservation: item ? item.next_reservation || null : null
+      });
     }
     syncSelectionUI();
     updateBar();
@@ -436,7 +443,11 @@
     });
     state.selected.forEach(function (s) {
       var item = byId[s.id];
-      if (item) s.status = item.status;
+      if (item) {
+        s.name = item.name;
+        s.status = item.status;
+        s.next_reservation = item.next_reservation || null;
+      }
     });
     if (state.selected.length !== before) {
       updateBar();
@@ -456,10 +467,16 @@
     if (n === 0 && hadFocus) el.listHeading.focus();
   }
 
-  // 一覧の枠の表示を選択状態に合わせる（カードは作り直さない）
+  // 一覧の枠と「選ぶ」ボタンの表示を選択状態に合わせる（カードは作り直さない）
   function syncSelectionUI() {
     Array.prototype.forEach.call(el.list.querySelectorAll("li.is-selectable"), function (card) {
-      card.classList.toggle("is-selected", isSelected(card.dataset.equipmentId));
+      var selected = isSelected(card.dataset.equipmentId);
+      card.classList.toggle("is-selected", selected);
+      var btn = card.querySelector('button[data-action="pick"]');
+      if (btn) {
+        btn.setAttribute("aria-pressed", selected ? "true" : "false");
+        btn.textContent = selected ? "選択中" : "選ぶ";
+      }
     });
   }
 
@@ -472,6 +489,12 @@
     setStatus(el.tempError, "");
     el.tempSheet.showModal();
     el.tempName.focus();
+  }
+
+  // シートの送信失敗を通知する。送信中にシートが閉じてしまった場合でも理由が見えるようトーストにも出す
+  function reportSheetError(sheet, errorNode, message) {
+    setStatus(errorNode, message);
+    if (!sheet.open) showToast(message, "error");
   }
 
   // 登録できたら一覧を読み直し、作った機材だけの貸出シートをそのまま開く（「1点だけ借りる」と同じ流れ）
@@ -497,7 +520,7 @@
       showToast("「" + item.name + "」を登録しました。", "ok");
       return loadEquipment().then(function () {
         // 「1点だけ借りる」と同じく、その 1 点だけを選んだ状態で貸出シートを開く。やめても機材は残る
-        state.selected = [{ id: item.id, name: item.name, status: "available" }];
+        state.selected = [{ id: item.id, name: item.name, status: "available", next_reservation: null }];
         state.loanFailures = {};
         syncSelectionUI();
         updateBar();
@@ -506,7 +529,7 @@
     }, function (err) {
       state.busy = false;
       if (isAuthError(err)) return showGuest(SESSION_EXPIRED);
-      setStatus(el.tempError, err.userMessage || SERVER_ERROR);
+      reportSheetError(el.tempSheet, el.tempError, err.userMessage || SERVER_ERROR);
     });
   }
 
@@ -720,6 +743,18 @@
 
     var action = actionButton(item);
     if (action) body.appendChild(action);
+    if (selectable(item.status) && !item.restricted) {
+      var selected = isSelected(item.id);
+      var pick = make("button", "btn btn-ghost pick-btn", selected ? "選択中" : "選ぶ");
+      pick.type = "button";
+      pick.setAttribute("aria-pressed", selected ? "true" : "false");
+      pick.setAttribute("aria-label", item.name + "を選ぶ");
+      pick.dataset.action = "pick";
+      pick.dataset.equipmentId = item.id;
+      pick.dataset.name = item.name;
+      pick.dataset.status = item.status;
+      body.appendChild(pick);
+    }
     var remove = deleteButton(item);
     if (remove) body.appendChild(remove);
 
@@ -1004,7 +1039,7 @@
     var ceil = null;
     state.selected.forEach(function (s) {
       var item = itemById(s.id);
-      var next = item && item.next_reservation;
+      var next = item ? item.next_reservation : s.next_reservation;
       if (!next || next.start_date <= from) return;
       var last = addDays(next.start_date, -1);
       if (ceil === null || last < ceil) ceil = last;
@@ -1040,7 +1075,7 @@
     if (!reserve) {
       state.selected.forEach(function (s) {
         var item = itemById(s.id);
-        var next = item && item.next_reservation;
+        var next = item ? item.next_reservation : s.next_reservation;
         if (next && next.start_date > from) {
           lines.push(s.id + " は " + formatDueLabel(next.start_date) + " から予約あり（" +
             formatDueLabel(addDays(next.start_date, -1)) + " まで借りられます）");
@@ -1234,13 +1269,17 @@
         err.data.failures.forEach(function (f) {
           state.loanFailures[f.equipment_id] = f;
         });
-        setStatus(el.loanError, reserve
-          ? "予約できない機材があるため、予約できませんでした。"
-          : "借りられない機材があるため、借りられませんでした。");
+        reportSheetError(
+          el.loanSheet,
+          el.loanError,
+          reserve
+            ? "予約できない機材があるため、予約できませんでした。"
+            : "借りられない機材があるため、借りられませんでした。"
+        );
         refreshLoanSheet();
         return;
       }
-      setStatus(el.loanError, err.userMessage);
+      reportSheetError(el.loanSheet, el.loanError, err.userMessage);
     }).then(function () {
       state.busy = false;
       refreshLoanSheet();
@@ -1301,7 +1340,7 @@
         el.dueSheet.close();
         return showGuest(SESSION_EXPIRED);
       }
-      setStatus(el.dueError, err.userMessage);
+      reportSheetError(el.dueSheet, el.dueError, err.userMessage);
       var latest = err.data && err.data.latest_due_date;
       if (err.status === 409 && latest) {
         el.dueSuggest.textContent = "返却日を" + formatDueLabel(latest) + "に変える";
@@ -1338,11 +1377,19 @@
     }
     if (btn.disabled) return;
     // 送信中は「借りる」と選択の切り替えを受け付けない（応答が別の選択に混ざるのを防ぐ）
-    if (state.busy && btn.dataset.action === "borrow") return;
+    if (state.busy && (btn.dataset.action === "borrow" || btn.dataset.action === "pick")) return;
 
-    if (btn.dataset.action === "borrow") {
+    if (btn.dataset.action === "pick") {
+      togglePick(btn.dataset.equipmentId, btn.dataset.name, btn.dataset.status);
+    } else if (btn.dataset.action === "borrow") {
       // 「借りる」は、その 1 点だけを選んだ状態で詳細シートを開く
-      state.selected = [{ id: btn.dataset.equipmentId, name: btn.dataset.name, status: btn.dataset.status }];
+      var item = itemById(btn.dataset.equipmentId);
+      state.selected = [{
+        id: btn.dataset.equipmentId,
+        name: btn.dataset.name,
+        status: btn.dataset.status,
+        next_reservation: item ? item.next_reservation || null : null
+      }];
       state.loanFailures = {};
       syncSelectionUI();
       updateBar();
@@ -1460,11 +1507,21 @@
       openLoanSheet(el.selectOpen);
     });
 
+    // 送信中は Esc でも閉じさせない（Chromium は cancel 連打で閉じることがあるため keydown でも抑止する）
+    function guardSheetDuringBusy(sheet) {
+      sheet.addEventListener("cancel", function (e) {
+        if (state.busy) e.preventDefault();
+      });
+      sheet.addEventListener("keydown", function (e) {
+        if (state.busy && e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      });
+    }
+
     el.loanSheet.addEventListener("close", onSheetClosed);
-    // 送信中は Esc でも閉じさせない（応答が返ってから閉じる）
-    el.loanSheet.addEventListener("cancel", function (e) {
-      if (state.busy) e.preventDefault();
-    });
+    guardSheetDuringBusy(el.loanSheet);
     el.loanClose.addEventListener("click", function () {
       if (!state.busy) el.loanSheet.close();
     });
@@ -1487,9 +1544,7 @@
     el.loanItems.addEventListener("click", onLoanItemsClick);
 
     el.dueSheet.addEventListener("close", onSheetClosed);
-    el.dueSheet.addEventListener("cancel", function (e) {
-      if (state.busy) e.preventDefault();
-    });
+    guardSheetDuringBusy(el.dueSheet);
     el.dueClose.addEventListener("click", function () {
       if (!state.busy) el.dueSheet.close();
     });
@@ -1497,10 +1552,7 @@
 
     el.tempOpen.addEventListener("click", function () { openTempSheet(el.tempOpen); });
     el.tempSheet.addEventListener("close", onSheetClosed);
-    // 送信中は Esc でも閉じさせない（応答が返ってから閉じる）
-    el.tempSheet.addEventListener("cancel", function (e) {
-      if (state.busy) e.preventDefault();
-    });
+    guardSheetDuringBusy(el.tempSheet);
     el.tempClose.addEventListener("click", function () {
       if (!state.busy) el.tempSheet.close();
     });

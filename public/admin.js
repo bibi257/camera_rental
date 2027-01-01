@@ -7,6 +7,7 @@
   var STATUS_LABEL = {
     available: "貸出可能",
     lent: "貸出中",
+    overdue: "返却超過",
     reserved: "予約あり",
     repair: "修理中",
     retired: "廃棄"
@@ -76,6 +77,20 @@
     var d = new Date(ms);
     return (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + " " +
       pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
+  }
+
+  var WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+
+  // "YYYY-MM-DD" → "M/D(曜)"
+  function formatDueLabel(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || "");
+    if (!m) return ymd || "";
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "(" + WEEK[d.getUTCDay()] + ")";
+  }
+
+  function periodLabel(start, end) {
+    return start === end ? formatDueLabel(start) : formatDueLabel(start) + " 〜 " + formatDueLabel(end);
   }
 
   function makeError(status, message) {
@@ -212,6 +227,28 @@
     });
   }
 
+  function loanDueLine(loan) {
+    var p = make("p", "row-due");
+    if (loan.due_date === null || loan.due_date === undefined) {
+      p.textContent = "返却日未設定";
+      return p;
+    }
+    var days = loan.days_left;
+    var label = formatDueLabel(loan.due_date);
+    if (loan.overdue) {
+      var mark = make("span", "badge-mark mark-overdue");
+      mark.setAttribute("aria-hidden", "true");
+      p.appendChild(mark);
+      p.appendChild(document.createTextNode(
+        "返却予定: " + label + "（返却超過 " + Math.abs(days) + "日）"
+      ));
+      return p;
+    }
+    var suffix = days === 0 ? "（今日まで）" : days === 1 ? "（明日まで）" : typeof days === "number" ? "（あと" + days + "日）" : "";
+    p.textContent = "返却予定: " + label + suffix;
+    return p;
+  }
+
   function renderLoans(loans) {
     clearList(el.loansList);
     if (!loans.length) {
@@ -225,6 +262,8 @@
       text.appendChild(make("p", "row-name", loan.equipment_name));
       text.appendChild(make("p", "row-meta", "借りている人: " + loan.member_name));
       text.appendChild(make("p", "row-meta", "借りた日時: " + formatJst(loan.borrowed_at)));
+      text.appendChild(loanDueLine(loan));
+      if (loan.note) text.appendChild(make("p", "row-meta", "備考: " + loan.note));
       li.appendChild(text);
 
       var b = make("button", "btn btn-primary", "代理返却");
@@ -248,8 +287,67 @@
       path: "/api/admin/loans/" + encodeURIComponent(btn.dataset.loanId) + "/return",
       success: "「" + btn.dataset.name + "」を代理返却しました。",
       reload: function () {
-        // 返却で機材の状態も変わるので、機材管理の一覧も読み直す
-        return Promise.all([loadLoans(), loadEquipment()]);
+        // 返却で機材の状態と部員の貸出中件数も変わるので、機材管理と部員一覧も読み直す
+        return Promise.all([loadLoans(), loadEquipment(), loadMembers()]);
+      }
+    });
+  }
+
+  // ---------- 有効な予約の一覧 ----------
+
+  function loadReservations() {
+    setStatus(el.reservationsStatus, "読み込み中…");
+    return api("/api/admin/reservations").then(renderReservations, function (e) {
+      failSection(e, el.reservationsList, el.reservationsStatus);
+    });
+  }
+
+  function renderReservations(reservations) {
+    clearList(el.reservationsList);
+    if (!reservations.length) {
+      setStatus(el.reservationsStatus, "有効な予約はありません。");
+      return;
+    }
+    setStatus(el.reservationsStatus, "");
+    reservations.forEach(function (r) {
+      var li = make("li", "row");
+      var text = make("div", "row-text");
+      text.appendChild(make("p", "row-name", r.equipment_name + "（" + r.equipment_id + "）"));
+      var who = "予約者: " + r.member_name + (r.member_active ? "" : "（一時停止中）");
+      text.appendChild(make("p", "row-meta", who));
+      var period = periodLabel(r.start_date, r.end_date);
+      text.appendChild(make("p", "row-meta", "期間: " + period));
+      if (r.note) text.appendChild(make("p", "row-meta", "備考: " + r.note));
+      li.appendChild(text);
+
+      var b = make("button", "btn btn-ghost", "予約を取り消す");
+      b.type = "button";
+      b.dataset.action = "cancel-reservation";
+      b.dataset.reservationId = String(r.reservation_id);
+      b.dataset.name = r.equipment_name;
+      b.dataset.member = r.member_name;
+      b.dataset.period = period;
+      b.setAttribute("aria-label", r.member_name + "さんの" + r.equipment_name + "の予約を取り消す");
+      li.appendChild(b);
+
+      el.reservationsList.appendChild(li);
+    });
+    el.reservationsList.hidden = false;
+  }
+
+  function onReservationsClick(e) {
+    var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
+    if (!btn || btn.disabled || btn.dataset.action !== "cancel-reservation") return;
+    if (!window.confirm(btn.dataset.member + "さんの「" + btn.dataset.name + "」の予約（" + btn.dataset.period + "）を取り消します。よろしいですか？")) {
+      return;
+    }
+    runAction({
+      method: "POST",
+      path: "/api/reservations/" + encodeURIComponent(btn.dataset.reservationId) + "/cancel",
+      success: "「" + btn.dataset.name + "」の予約を取り消しました。",
+      reload: function () {
+        // 予約取り消しで機材の状態も変わるので、機材管理の一覧も読み直す
+        return Promise.all([loadReservations(), loadEquipment()]);
       }
     });
   }
@@ -262,14 +360,58 @@
     return field ? field.value.trim() : "";
   }
 
-  function loadEquipment() {
+  var EQUIPMENT_EDIT_FIELDS = ["name", "category", "note", "reference_url", "condition"];
+
+  // 描き直し前に、保存済み値から変更されている入力欄だけを機材 ID ごとに退避する（clearId は保存成功した自身なので除外）
+  function captureEquipmentDrafts(clearId) {
+    var drafts = {};
+    var prevById = {};
+    (state.equipmentItems || []).forEach(function (item) { prevById[item.id] = item; });
+    Array.prototype.forEach.call(el.equipmentList.querySelectorAll("form.admin-edit"), function (form) {
+      var id = form.dataset.equipmentId;
+      if (!id || id === clearId) return;
+      var prev = prevById[id];
+      var changed = {};
+      var hasChange = false;
+      EQUIPMENT_EDIT_FIELDS.forEach(function (fieldName) {
+        var input = form.querySelector('[name="' + fieldName + '"]');
+        if (!input) return;
+        var saved = prev ? (prev[fieldName] || "") : "";
+        if (input.value !== saved) {
+          changed[fieldName] = input.value;
+          hasChange = true;
+        }
+      });
+      if (hasChange) drafts[id] = changed;
+    });
+    return drafts;
+  }
+
+  function restoreEquipmentDrafts(drafts) {
+    if (!drafts) return;
+    Array.prototype.forEach.call(el.equipmentList.querySelectorAll("form.admin-edit"), function (form) {
+      var draft = drafts[form.dataset.equipmentId];
+      if (!draft) return;
+      EQUIPMENT_EDIT_FIELDS.forEach(function (fieldName) {
+        if (!(fieldName in draft)) return;
+        var input = form.querySelector('[name="' + fieldName + '"]');
+        if (input) input.value = draft[fieldName];
+      });
+    });
+  }
+
+  function loadEquipment(opts) {
+    var clearId = opts && opts.clearDraftId;
     setStatus(el.equipmentStatus, "読み込み中…");
-    return api("/api/equipment").then(renderEquipment, function (e) {
+    return api("/api/equipment").then(function (items) {
+      renderEquipment(items, clearId);
+    }, function (e) {
       failSection(e, el.equipmentList, el.equipmentStatus);
     });
   }
 
-  function renderEquipment(items) {
+  function renderEquipment(items, clearDraftId) {
+    var drafts = captureEquipmentDrafts(clearDraftId);
     state.equipmentItems = items;
     refreshBanSelects(); // 禁止の選択肢を最新の機材にする（部員カードは作り直さない）
     clearList(el.equipmentList);
@@ -281,6 +423,7 @@
     items.forEach(function (item) {
       el.equipmentList.appendChild(buildEquipmentCard(item));
     });
+    restoreEquipmentDrafts(drafts);
     el.equipmentList.hidden = false;
   }
 
@@ -581,9 +724,9 @@
         success: function (data) {
           return "「" + name + "」を削除しました。機材 " + data.moved_equipment + " 点を「" + FALLBACK_CATEGORY + "」に移しました。";
         },
-        // 機材の種類が変わるので、機材一覧も読み直す
+        // 機材の種類と種類単位の貸出制限が変わるので、機材一覧と部員一覧も読み直す
         reload: function () {
-          return Promise.all([loadCategories(), loadEquipment()]);
+          return Promise.all([loadCategories(), loadEquipment(), loadMembers()]);
         }
       });
     }
@@ -725,12 +868,16 @@
     if (!body.name) return showToast("名前を入力してください。", "error");
     if (!body.category) return showToast("種類を入力してください。", "error");
 
+    var id = form.dataset.equipmentId;
     runAction({
       method: "PATCH",
-      path: "/api/admin/equipment/" + encodeURIComponent(form.dataset.equipmentId),
+      path: "/api/admin/equipment/" + encodeURIComponent(id),
       body: body,
       success: "「" + body.name + "」を保存しました。",
-      reload: loadEquipment
+      reload: function () {
+        // 新しい種類を作ったこともあるので種類一覧も読み直す。保存した機材自身の未保存値はクリアする
+        return Promise.all([loadEquipment({ clearDraftId: id }), loadCategories()]);
+      }
     });
   }
 
@@ -861,18 +1008,66 @@
 
   var DISCORD_ID_PATTERN = /^\d{17,20}$/;
 
-  function loadMembers() {
+  // 描き直し前に、保存済み値から変更されている部員カード入力だけを退避する
+  function captureMemberDrafts(opts) {
+    var clearNameId = opts && opts.clearNameDraftId ? String(opts.clearNameDraftId) : null;
+    var clearBanId = opts && opts.clearBanDraftId ? String(opts.clearBanDraftId) : null;
+    var drafts = {};
+    var prevById = {};
+    (state.members || []).forEach(function (m) { prevById[String(m.id)] = m; });
+    Array.prototype.forEach.call(el.membersList.querySelectorAll("form.member-edit"), function (form) {
+      var id = form.dataset.memberId;
+      if (!id || id === clearNameId) return;
+      var input = form.querySelector('[name="name"]');
+      var prev = prevById[id];
+      if (input && input.value !== (prev ? prev.name : "")) {
+        drafts[id] = drafts[id] || {};
+        drafts[id].name = input.value;
+      }
+    });
+    Array.prototype.forEach.call(el.membersList.querySelectorAll("form.ban-add"), function (form) {
+      var id = form.dataset.memberId;
+      if (!id || id === clearBanId) return;
+      var select = form.querySelector('select[name="ban"]');
+      if (select && select.value) {
+        drafts[id] = drafts[id] || {};
+        drafts[id].ban = select.value;
+      }
+    });
+    return drafts;
+  }
+
+  function restoreMemberDrafts(drafts) {
+    if (!drafts) return;
+    Array.prototype.forEach.call(el.membersList.querySelectorAll("form.member-edit"), function (form) {
+      var draft = drafts[form.dataset.memberId];
+      if (!draft || !("name" in draft)) return;
+      var input = form.querySelector('[name="name"]');
+      if (input) input.value = draft.name;
+    });
+    Array.prototype.forEach.call(el.membersList.querySelectorAll("form.ban-add"), function (form) {
+      var draft = drafts[form.dataset.memberId];
+      if (!draft || !("ban" in draft)) return;
+      var select = form.querySelector('select[name="ban"]');
+      if (!select) return;
+      select.value = draft.ban;
+      if (select.value !== draft.ban) select.value = "";
+    });
+  }
+
+  function loadMembers(opts) {
     setStatus(el.membersStatus, "読み込み中…");
     return api("/api/admin/members").then(function (members) {
+      var drafts = captureMemberDrafts(opts);
       state.members = members;
-      renderMembers();
+      renderMembers(drafts);
     }, function (e) {
       state.members = null;
       failSection(e, el.membersList, el.membersStatus);
     });
   }
 
-  function renderMembers() {
+  function renderMembers(drafts) {
     var members = state.members;
     if (!members) return;
     clearList(el.membersList);
@@ -884,6 +1079,7 @@
     members.forEach(function (m) {
       el.membersList.appendChild(buildMemberCard(m));
     });
+    restoreMemberDrafts(drafts);
     el.membersList.hidden = false;
   }
 
@@ -1110,7 +1306,9 @@
         path: memberPath(id),
         body: { name: name },
         success: "「" + name + "」を保存しました。",
-        reload: loadMembers
+        reload: function () {
+          return loadMembers({ clearNameDraftId: id });
+        }
       });
     }
 
@@ -1126,7 +1324,9 @@
       path: memberPath(id, "/bans"),
       body: body,
       success: "「" + form.dataset.name + "」は " + what + " を借りられなくなりました。",
-      reload: loadMembers
+      reload: function () {
+        return loadMembers({ clearBanDraftId: id });
+      }
     });
   }
 
@@ -1146,7 +1346,9 @@
         path: memberPath(id),
         body: { is_active: !wasActive },
         success: "「" + name + "」を" + (wasActive ? "一時停止" : "再開") + "しました。",
-        reload: loadMembers
+        reload: function () {
+          return Promise.all([loadMembers(), loadReservations()]);
+        }
       });
     } else if (btn.dataset.action === "delete-member") {
       if (!window.confirm("「" + name + "」を一覧から削除します。ログインできなくなり、有効な予約は取り消されます（貸出の記録は残ります）。よろしいですか？")) {
@@ -1162,7 +1364,9 @@
         onSuccess: function () {
           delete state.openMembers[id];
         },
-        reload: loadMembers
+        reload: function () {
+          return Promise.all([loadMembers(), loadReservations(), loadEquipment()]);
+        }
       });
     } else if (btn.dataset.action === "unban") {
       runAction({
@@ -1177,7 +1381,7 @@
   // ---------- 起動 ----------
 
   function loadAll() {
-    return Promise.all([loadLoans(), loadEquipment(), loadMembers(), loadCategories()]);
+    return Promise.all([loadLoans(), loadReservations(), loadEquipment(), loadMembers(), loadCategories()]);
   }
 
   // ---------- セクションの開閉 ----------
@@ -1233,6 +1437,8 @@
     el.maintReload.addEventListener("click", function () { location.reload(); });
     el.loansStatus = $("loans-status");
     el.loansList = $("loans-list");
+    el.reservationsStatus = $("reservations-status");
+    el.reservationsList = $("reservations-list");
     el.addForm = $("equipment-form");
     el.categoryNewField = $("category-new-field");
     el.categoryNew = $("category-new");
@@ -1250,6 +1456,7 @@
     el.deleteConfirm = $("delete-confirm-btn");
 
     el.loansList.addEventListener("click", onLoansClick);
+    el.reservationsList.addEventListener("click", onReservationsClick);
     el.membersList.addEventListener("click", onMembersClick);
     el.membersList.addEventListener("submit", onMembersSubmit);
     el.memberForm.addEventListener("submit", onMemberAddSubmit);

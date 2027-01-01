@@ -75,7 +75,8 @@ function noteLine(note: string | null): string | null {
   if (!note) return null;
   const oneLine = note.replace(/\s*\n\s*/g, " ").trim();
   if (!oneLine) return null;
-  const cut = oneLine.length > NOTE_MAX ? `${oneLine.slice(0, NOTE_MAX)}…` : oneLine;
+  const chars = Array.from(oneLine);
+  const cut = chars.length > NOTE_MAX ? `${chars.slice(0, NOTE_MAX).join("")}…` : oneLine;
   return `　└ 備考: ${safe(cut)}`;
 }
 

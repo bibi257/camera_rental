@@ -67,7 +67,8 @@
 
 ヘッダーの「管理」から開きます。各節は「閉じる／開く」で畳めます。
 
-- 貸出中の機材: 返し忘れなどは「代理返却」で返却できます。
+- 貸出中の機材: 返却予定日・返却超過と備考を確認でき、返し忘れなどは「代理返却」で返却できます。
+- 有効な予約: 全部員の有効な予約（一時停止中の部員の予約も含む）を確認でき、「予約を取り消す」で取り消せます。
 - 機材管理:
   - 「機材を追加」で登録します。欄は ID（空欄なら自動）、名前、種類、備考、参照URL、写真（「写真を選ぶ」）です。追加した機材は「貸出可能」になります。
   - 既存の機材は「編集する」を開いて、状態（修理中・廃棄など）や内容を変えて「保存する」を押します。写真は「写真を選ぶ」「写真を差し替える」「画像を削除」で扱います。
@@ -205,7 +206,7 @@ GitHub リポジトリを Cloudflare ダッシュボードからインポート�
 5. Worker の **Settings** → **Variables and Secrets** で、上記の Secret を登録する
 6. Worker の **Settings** → **Domains & Routes** で **Version URLs** を無効にする（理由は下記「仮ログイン（dev-login）」）
 7. プレビューを使う場合は、Worker の **Previews** の設定で、プレビュー用の Secret `COOKIE_SECRET` を**本番と別の値で**登録する（未設定だとプレビューの仮ログインが 500 になる）
-8. デプロイ完了後、表示された URL にアクセスして `機材貸出（準備中）` のページが表示されることを確認する
+8. デプロイ完了後、表示された URL にアクセスして `機材貸出` のページが表示されることを確認する
 
 ## 認証
 
@@ -252,10 +253,10 @@ Discord OAuth でログインします。流れは次のとおりです。
 | GET | `/api/me` | 要 | 自分の `id` / `name` / `is_admin` |
 | POST | `/auth/logout` | 不要 | セッション Cookie を消す |
 | POST | `/auth/dev-login` | 不要 | `{ "role": "admin" }` / `{ "role": "member" }` で仮ユーザーとして、`{ "member_id": 1 }` で指定部員としてログイン（**ローカルとプレビューだけ**。上記「仮ログイン（dev-login）」） |
-| GET | `/api/equipment` | 要 | 機材一覧（id 順）。`?category=` で絞り込み。`status` は `lent` / `available` / `repair` / `retired`。`has_image`（真偽値）で画像の有無を返す（画像本体は含まない） |
+| GET | `/api/equipment` | 要 | 機材一覧（id 順）。`?category=` で絞り込み。`status` は `available` / `lent` / `overdue` / `reserved` / `repair` / `retired`。`has_image`（真偽値）で画像の有無を返す（画像本体は含まない） |
 | GET | `/api/equipment/:id/image` | 要 | 機材の画像をバイナリで返す（`Content-Type` は保存時の形式）。`Cache-Control: private, no-cache`。画像がなければ 404 |
-| GET | `/api/categories` | 要 | 種類の一覧（重複なし、名前順） |
-| POST | `/api/loans` | 要 | `{ "equipment_id": "CAM01" }` で借りる（201）。修理中・廃棄済み・貸出中は 409 |
+| GET | `/api/categories` | 要 | 種類の一覧（重複なし、管理画面で決めた並び順） |
+| POST | `/api/loans` | 要 | `{ "equipment_ids": ["CAM01"], "due_date": "YYYY-MM-DD", "note"?: "..." }` で借りる（201。単体 `{ "equipment_id": "CAM01" }` 形式は互換用）。修理中・廃棄済み・貸出中・予約と重なる場合は 409 |
 | POST | `/api/loans/:id/return` | 要 | 自分の未返却の貸出を返却する。他人の貸出は 403 |
 | GET | `/api/loans/mine` | 要 | 自分の貸出中一覧（借りた順） |
 | PATCH | `/api/loans/:id` | 要 | 貸出中の返却予定日・備考を変える（借りた本人か管理者）。延長が予約と重なると 409 |
@@ -263,7 +264,7 @@ Discord OAuth でログインします。流れは次のとおりです。
 | DELETE | `/api/equipment/temporary/:id` | 要 | 一時的な機材を削除（作成者本人と管理者だけ）。貸出中・予約ありは 409。作成者本人は貸出・予約の履歴があると 409 |
 | GET | `/api/equipment/:id/schedule` | 要 | 機材の貸出・予約の予定 |
 | POST | `/api/reservations` | 要 | 予約する。期間が重なると 409 |
-| POST | `/api/reservations/:id/cancel` | 要 | 予約を取り消す |
+| POST | `/api/reservations/:id/cancel` | 要 | 予約を取り消す（予約者本人か管理者） |
 | POST | `/api/reservations/:id/pickup` | 要 | 予約した機材を受け取る（貸出に切り替える） |
 | GET | `/api/reservations/mine` | 要 | 自分の予約一覧 |
 
@@ -277,8 +278,9 @@ Discord OAuth でログインします。流れは次のとおりです。
 | POST | `/api/admin/members/:id/bans` | 機材または種類の貸出禁止を加える |
 | DELETE | `/api/admin/members/:id/bans/:banId` | 貸出禁止を外す |
 | PATCH | `/api/admin/members/:id` | `{ name?, is_active? }` の部分更新。`is_active` で有効／無効を切り替える。存在しなければ 404、真偽値でなければ 400、**自分自身を無効化しようとすると 400** |
-| GET | `/api/admin/loans` | 貸出中の一覧（借りた順）。`{ loan_id, equipment_id, equipment_name, member_id, member_name, borrowed_at }` |
+| GET | `/api/admin/loans` | 貸出中の一覧（返却超過を先頭に借りた順）。`{ loan_id, equipment_id, equipment_name, member_id, member_name, borrowed_at, due_date, note, days_left, overdue }` |
 | POST | `/api/admin/loans/:id/return` | 管理者による代理返却。存在しなければ 404、返却済みなら 409。`returned_by_member_id` は操作した管理者。通知は借りていた人を主語にする |
+| GET | `/api/admin/reservations` | 有効な予約（返却日が今日以降）の一覧（開始日の早い順）。`{ reservation_id, equipment_id, equipment_name, member_id, member_name, member_active, start_date, end_date, note, created_at }` |
 | POST | `/api/admin/equipment` | `{ id, name, category, note? }` で機材を追加（201）。`id` は半角英数字と `-` `_` の 1〜32 文字、`name` / `category` は必須、重複 ID は 409 |
 | PATCH | `/api/admin/equipment/:id` | `{ name?, category?, condition?, note? }` の部分更新。`condition` は `available` / `repair` / `retired`、`name` / `category` を空にすると 400、存在しなければ 404 |
 | PUT | `/api/admin/equipment/:id/image` | 画像の登録・差し替え。ボディは画像の生バイナリ。`Content-Type` は `image/jpeg` / `image/png` / `image/webp` のいずれか（それ以外は 400）。1MB 以下（超えると 400）。中身の先頭バイト（マジックナンバー）が `Content-Type` と一致しなければ 400。存在しなければ 404。成功は `{ "ok": true }` |
